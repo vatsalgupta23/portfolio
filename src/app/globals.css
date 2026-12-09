@@ -1,26 +1,423 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #090b14;
+  --surface: #11152a;
+  --surface-2: #171c36;
+  --line: rgba(255, 255, 255, 0.08);
+  --foreground: #e9ecf7;
+  --muted: #9aa2bf;
+  --accent: #f6c823;
+  --accent-2: #a46cf2;
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
   --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-2: var(--accent-2);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-display);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
+  color-scheme: dark;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+}
+
+.bg-stage {
+  background:
+    radial-gradient(60rem 40rem at 85% -10%, rgba(164, 108, 242, 0.18), transparent 60%),
+    radial-gradient(50rem 35rem at -10% 20%, rgba(246, 200, 35, 0.1), transparent 60%),
+    radial-gradient(40rem 30rem at 60% 110%, rgba(61, 156, 240, 0.12), transparent 60%);
+}
+
+.bg-grid {
+  background-image:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at 50% 0%, black 30%, transparent 75%);
+}
+
+/* ============================================================
+   Holographic trading card
+   All internal sizes use cqw so the card scales cleanly.
+   ============================================================ */
+
+.tc {
+  --mx: 50%;
+  --my: 50%;
+  --rx: 0deg;
+  --ry: 0deg;
+  --bgx: 50%;
+  --bgy: 50%;
+  --hover: 0;
+  --dist: 0;
+  --rest: 0deg;
+
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 63 / 88;
+  container-type: inline-size;
+  border-radius: 4.6cqw;
+  text-align: left;
+  cursor: pointer;
+  isolation: isolate;
+  transform-style: preserve-3d;
+  transform: perspective(1000px) rotate(var(--rest)) rotateX(var(--rx)) rotateY(var(--ry))
+    scale(calc(1 + var(--hover) * 0.04));
+  box-shadow:
+    0 calc(2cqw + var(--hover) * 6cqw) calc(6cqw + var(--hover) * 10cqw) -2cqw rgba(0, 0, 0, 0.7),
+    0 0 calc(var(--hover) * 12cqw) calc(var(--hover) * -2cqw) var(--type);
+  will-change: transform;
+  outline: none;
+}
+.tc:focus-visible {
+  box-shadow: 0 0 0 3px var(--background), 0 0 0 6px var(--type);
+}
+
+.tc-body {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 3.2cqw;
+  overflow: hidden;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 40%),
+    linear-gradient(160deg, #e8ebf2 0%, #b9c0cf 30%, #f4f6fa 52%, #9ea6b8 75%, #dfe3eb 100%);
+}
+.tc-ultra .tc-body {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0) 40%),
+    linear-gradient(160deg, #fff1b8 0%, #d9a628 30%, #fff6cf 52%, #b88411 75%, #f5d76e 100%);
+}
+
+.tc-inner {
+  height: 100%;
+  border-radius: 2.6cqw;
+  padding: 2.6cqw 3.4cqw 2.2cqw;
+  display: flex;
+  flex-direction: column;
+  gap: 1.3cqw;
+  color: #1b1d27;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgba(255, 255, 255, 0.85), transparent 70%),
+    linear-gradient(180deg, var(--type-light) 0%, color-mix(in srgb, var(--type-light) 70%, var(--type)) 100%);
+  box-shadow: inset 0 0 0 0.5cqw color-mix(in srgb, var(--type) 45%, white);
+}
+
+.tc-stage {
+  display: inline-block;
+  font-size: 2.6cqw;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.3cqw 2cqw 0.3cqw 1.6cqw;
+  border-radius: 0 3cqw 3cqw 0;
+  margin-left: -3.4cqw;
+  color: #fff;
+  background: linear-gradient(90deg, var(--type-dark), var(--type));
+}
+
+.tc-namerow {
+  display: flex;
+  align-items: center;
+  gap: 1.4cqw;
+}
+.tc-name {
+  flex: 1;
+  font-family: var(--font-display), var(--font-geist-sans), sans-serif;
+  font-size: 6.6cqw;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tc-hp {
+  font-family: var(--font-display), sans-serif;
+  font-size: 6.4cqw;
+  font-weight: 800;
+  color: #c2261b;
+  line-height: 1;
+}
+.tc-hp small {
+  font-size: 2.7cqw;
+  margin-right: 0.4cqw;
+  color: #1b1d27;
+}
+
+.tc-energy {
+  display: inline-grid;
+  place-items: center;
+  width: 4.6cqw;
+  height: 4.6cqw;
+  border-radius: 999px;
+  box-shadow:
+    inset 0 -0.4cqw 0.6cqw rgba(0, 0, 0, 0.25),
+    0 0.2cqw 0.4cqw rgba(0, 0, 0, 0.3);
+  flex: none;
+}
+.tc-energy svg {
+  width: 68%;
+  height: 68%;
+}
+.tc-energy-lg {
+  width: 7.4cqw;
+  height: 7.4cqw;
+}
+
+.tc-art {
+  position: relative;
+  aspect-ratio: 16 / 9.6;
+  border-radius: 1cqw;
+  overflow: hidden;
+  border: 1.1cqw solid transparent;
+  background:
+    linear-gradient(#000, #000) padding-box,
+    linear-gradient(135deg, #f6f7fb, #a8b0c2 40%, #ffffff 60%, #8790a5) border-box;
+  box-shadow: 0 0.6cqw 1.2cqw rgba(0, 0, 0, 0.35);
+}
+.tc-art-scene {
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+}
+.tc-art-hero {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: 34cqw;
+  height: 34cqw;
+  transform: translate(-50%, -50%);
+}
+.tc-art-token {
+  position: absolute;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 4.4cqw;
+  font-weight: 600;
+  color: #fff;
+  padding: 0.6cqw 2cqw;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  backdrop-filter: blur(2px);
+  white-space: nowrap;
+}
+.tc-art-token-0 { left: 4%; top: 8%; }
+.tc-art-token-1 { right: 4%; top: 14%; }
+.tc-art-token-2 { left: 6%; bottom: 10%; }
+.tc-art-token-3 { right: 5%; bottom: 7%; }
+.tc-art-token-4 { left: 38%; top: 3%; display: none; }
+
+.tc-caption {
+  margin: -0.4cqw 2cqw 0;
+  padding: 0.5cqw 2cqw;
+  font-size: 2.4cqw;
+  font-style: italic;
+  font-weight: 600;
+  text-align: center;
+  border-radius: 0 0 1.2cqw 1.2cqw;
+  background: linear-gradient(90deg, #d4d9e3, #f7f8fb, #c4cad6);
+  color: #3a3f4e;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tc-moves {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: 1.2cqw;
+}
+.tc-move-head {
+  display: flex;
+  align-items: center;
+  gap: 1.6cqw;
+}
+.tc-cost {
+  display: flex;
+  gap: 0.5cqw;
+  min-width: 15cqw;
+}
+.tc-move-name {
+  flex: 1;
+  font-family: var(--font-display), sans-serif;
+  font-size: 4.5cqw;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.tc-dmg {
+  font-family: var(--font-display), sans-serif;
+  font-size: 5.4cqw;
+  font-weight: 800;
+}
+.tc-move-text {
+  margin-top: 0.5cqw;
+  font-size: 2.85cqw;
+  line-height: 1.3;
+  color: #2d3140;
+}
+
+.tc-stats {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr 0.7fr;
+  gap: 1cqw;
+  padding-top: 1cqw;
+  border-top: 0.3cqw solid rgba(0, 0, 0, 0.18);
+}
+.tc-stats > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.3cqw;
+}
+.tc-stats span {
+  font-size: 2.1cqw;
+  text-transform: lowercase;
+  color: #5a6072;
+}
+.tc-stats b {
+  font-size: 2.4cqw;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.tc-retreat {
+  display: flex;
+  gap: 0.4cqw;
+}
+.tc-retreat .tc-energy {
+  width: 3.4cqw;
+  height: 3.4cqw;
+}
+
+.tc-flavor {
+  font-size: 2.35cqw;
+  font-style: italic;
+  line-height: 1.3;
+  padding: 0.8cqw 1.6cqw;
+  border: 0.25cqw solid color-mix(in srgb, var(--type) 40%, #9aa);
+  border-radius: 0.8cqw;
+  color: #3a3f4e;
+  background: rgba(255, 255, 255, 0.35);
+}
+.tc-footer {
+  display: flex;
+  justify-content: space-between;
+  font-size: 2.1cqw;
+  font-weight: 600;
+  color: #4b5163;
+}
+
+/* ---------- holo layers ---------- */
+.tc-shine,
+.tc-glare,
+.tc-sparkle {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.tc-shine {
+  z-index: 2;
+  background-image:
+    repeating-linear-gradient(
+      110deg,
+      hsl(2, 100%, 72%) 0%,
+      hsl(48, 100%, 68%) 4%,
+      hsl(95, 100%, 66%) 8%,
+      hsl(178, 100%, 72%) 12%,
+      hsl(224, 100%, 72%) 16%,
+      hsl(282, 100%, 72%) 20%,
+      hsl(2, 100%, 72%) 24%
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      #11152a 0%,
+      hsl(200, 12%, 62%) 3.6%,
+      hsl(190, 30%, 70%) 4.4%,
+      hsl(200, 12%, 62%) 5.2%,
+      #11152a 10%,
+      #11152a 12%
+    ),
+    radial-gradient(farthest-corner circle at var(--mx) var(--my), rgba(255, 255, 255, 0.15) 0%, rgba(0, 0, 0, 0.5) 100%);
+  background-size: 400% 400%, 300% 300%, 200% 200%;
+  background-position: var(--bgx) var(--bgy), var(--bgx) var(--bgy), center;
+  background-blend-mode: soft-light, hue, hard-light;
+  mix-blend-mode: color-dodge;
+  filter: brightness(0.75) contrast(1.4) saturate(1.4);
+  opacity: calc(0.1 + var(--hover) * 0.5);
+}
+.tc-shine-art {
+  border-radius: 0;
+  opacity: calc(0.15 + var(--hover) * 0.9);
+}
+
+.tc-sparkle {
+  z-index: 3;
+  background-image:
+    radial-gradient(circle at 20% 30%, #fff 0.4cqw, transparent 0.8cqw),
+    radial-gradient(circle at 70% 15%, #fff 0.3cqw, transparent 0.7cqw),
+    radial-gradient(circle at 85% 60%, #fff 0.45cqw, transparent 0.9cqw),
+    radial-gradient(circle at 35% 75%, #fff 0.3cqw, transparent 0.7cqw),
+    radial-gradient(circle at 55% 45%, #fff 0.35cqw, transparent 0.8cqw);
+  background-size: 34cqw 30cqw;
+  background-position: calc(var(--bgx) * 0.6) calc(var(--bgy) * 0.6);
+  mix-blend-mode: overlay;
+  opacity: calc(var(--hover) * (0.4 + var(--dist) * 0.6));
+}
+
+.tc-glare {
+  z-index: 4;
+  background: radial-gradient(
+    farthest-corner circle at var(--mx) var(--my),
+    rgba(255, 255, 255, 0.85) 6%,
+    rgba(255, 255, 255, 0.4) 22%,
+    rgba(0, 0, 0, 0.45) 95%
+  );
+  mix-blend-mode: overlay;
+  opacity: calc(var(--hover) * 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* modal */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.anim-pop {
+  animation: pop-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.anim-fade {
+  animation: fade-in 0.25s ease-out;
 }

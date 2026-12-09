@@ -1,0 +1,263 @@
+export type CardType = "electric" | "water" | "fire" | "grass" | "psychic" | "steel";
+
+export interface Move {
+  name: string;
+  cost: CardType[];
+  damage: string;
+  text: string;
+}
+
+export interface CardData {
+  id: string;
+  number: string;
+  type: CardType;
+  stage: string;
+  name: string;
+  org: string;
+  role: string;
+  hp: number;
+  location: string;
+  dates: string;
+  rarity: "Common" | "Rare" | "Holo Rare" | "Ultra Rare";
+  moves: Move[];
+  weakness: string;
+  resistance: string;
+  retreat: number;
+  flavor: string;
+  stack: string[];
+  bullets: string[];
+}
+
+export const profile = {
+  name: "Vatsal Gupta",
+  title: "Full-Stack & Mobile Developer",
+  tagline:
+    "CS @ Michigan State. I build AI-powered enterprise platforms, accessible mobile apps, and the plumbing that connects them.",
+  email: "guptavat@msu.edu",
+  linkedin: "https://www.linkedin.com/in/vatsalgupta23",
+  github: "https://github.com/vatsalgupta23",
+  education: {
+    school: "Michigan State University",
+    college: "College of Engineering · East Lansing, MI",
+    degree: "B.S. Computer Science",
+    honors: "Dean's List Award",
+  },
+};
+
+export const skills: { label: string; items: string[] }[] = [
+  { label: "Languages", items: ["Python", "Java", "TypeScript", "JavaScript", "C++", "SQL", "Dart"] },
+  {
+    label: "Frameworks",
+    items: ["Angular", "React", "React Native", "Flutter", "FastAPI", "Quarkus", "Node.js", "Express", "Django", "RxJS"],
+  },
+  { label: "Data & Cloud", items: ["PostgreSQL", "MySQL", "Firebase", "Azure"] },
+  { label: "Tools", items: ["Git", "GitHub", "Postman", "Maven", "REST APIs", "WebSockets"] },
+  { label: "Geospatial", items: ["Pandas", "NumPy", "MATLAB", "Google Earth Engine", "ArcGIS Pro"] },
+];
+
+export const experience: CardData[] = [
+  {
+    id: "delta-dental",
+    number: "001",
+    type: "electric",
+    stage: "Intern · Full-Stack",
+    name: "AI Full-Stack",
+    org: "Delta Dental of Michigan",
+    role: "Knowledge Science Intern (Full-Stack Developer)",
+    hp: 130,
+    location: "Okemos, MI",
+    dates: "May 2026 – Aug 2026",
+    rarity: "Holo Rare",
+    moves: [
+      {
+        name: "Document Parse",
+        cost: ["electric", "psychic"],
+        damage: "90",
+        text: "AI pipeline extracts structured data from uploads and auto-fills application fields.",
+      },
+      {
+        name: "Gateway Relay",
+        cost: ["steel", "electric", "electric"],
+        damage: "120",
+        text: "Java/Quarkus gateway orchestrates calls to a Python/FastAPI intelligence service.",
+      },
+    ],
+    weakness: "Flaky PDFs",
+    resistance: "Async chaos −30",
+    retreat: 1,
+    flavor: "Turns a pile of enterprise paperwork into clean JSON before your coffee cools.",
+    stack: ["TypeScript", "Angular", "RxJS", "Java", "Quarkus", "Python", "FastAPI", "Azure", "Postman"],
+    bullets: [
+      "Developed an enterprise AI-powered document parsing platform: a TypeScript/Angular frontend, Java/Quarkus API gateway, and Python intelligence service that automatically extracts structured data and populates application fields.",
+      "Built custom RxJS pipelines, reusable containers and UI components to manage document uploads, asynchronous processing states and API responses, and to dynamically populate extracted data.",
+      "Developed backend services in Java/Quarkus (DTOs, HTTP clients, REST endpoints, utility services) to orchestrate communication between application services; validated REST APIs with Postman.",
+      "Integrated the Java gateway with a Python/FastAPI intelligence service leveraging AI models and Azure document parsing to transform enterprise documents into structured responses.",
+    ],
+  },
+  {
+    id: "burgess",
+    number: "002",
+    type: "water",
+    stage: "Intern · Mobile",
+    name: "App Developer",
+    org: "Burgess Institute — MSU",
+    role: "App Developer Intern",
+    hp: 110,
+    location: "East Lansing, MI",
+    dates: "Oct 2025 – Aug 2026",
+    rarity: "Rare",
+    moves: [
+      {
+        name: "Component Cascade",
+        cost: ["water", "water"],
+        damage: "70",
+        text: "Ships reusable React / React Native components for scalable, API-driven UX.",
+      },
+      {
+        name: "Full-Stack Flow",
+        cost: ["water", "steel", "electric"],
+        damage: "100",
+        text: "Wires Node/Express + MySQL services so data flows reliably across every layer.",
+      },
+    ],
+    weakness: "Expo cache",
+    resistance: "Tight deadlines −20",
+    retreat: 1,
+    flavor: "Thrives in fast-paced startup currents; turns product specs into working apps.",
+    stack: ["React", "React Native", "Expo", "TypeScript", "Node.js", "Express", "MySQL"],
+    bullets: [
+      "Built responsive applications using React, React Native, TypeScript, JavaScript, Node.js, Express and MySQL, creating reusable components and scalable, API-driven user experiences.",
+      "Designed and integrated RESTful APIs and database-backed services, debugging client-server interactions and supporting reliable data flow across application layers.",
+      "Worked with Expo, React Navigation, responsive UI design, state management and full-stack architecture, collaborating in fast-paced startup environments to turn product requirements into working products.",
+    ],
+  },
+  {
+    id: "museum",
+    number: "003",
+    type: "fire",
+    stage: "Tech Lead · PM",
+    name: "Museum Guide",
+    org: "MSU Museum Accessibility App",
+    role: "Tech Lead / Project Manager",
+    hp: 160,
+    location: "MSU Museum",
+    dates: "Jan 2025 – Present",
+    rarity: "Ultra Rare",
+    moves: [
+      {
+        name: "Exhibit Sense",
+        cost: ["fire", "electric"],
+        damage: "110",
+        text: "NFC/RFID detects the exhibit and plays real-time audio for visually impaired visitors.",
+      },
+      {
+        name: "Launch Day",
+        cost: ["fire", "fire", "steel"],
+        damage: "200",
+        text: "Leads devs, curators and vendors to ship on the App Store and Google Play.",
+      },
+    ],
+    weakness: "Museum Wi-Fi",
+    resistance: "Bluetooth drops −40",
+    retreat: 2,
+    flavor: "Lets every visitor hear the story behind the glass, hands-free, in their own language.",
+    stack: ["Flutter", "Dart", "Node.js", "WebSockets", "NFC", "RFID", "iOS", "Android"],
+    bullets: [
+      "Led end-to-end development and deployment of a cross-platform Flutter accessibility app with NFC/RFID exhibit detection and real-time audio for museum visitors with visual impairments; launched on the Apple App Store and Google Play.",
+      "Architected a Node.js backend with REST APIs and WebSockets, enabling real-time communication between RFID infrastructure, backend services and mobile clients.",
+      "Implemented native iOS and Android capabilities including NFC, Bluetooth, runtime permissions, audio-session management and multilingual media playback.",
+      "Coordinated developers, museum stakeholders, accessibility specialists and external vendors through GitHub Projects, code reviews, testing and iterative releases.",
+    ],
+  },
+  {
+    id: "usda",
+    number: "004",
+    type: "grass",
+    stage: "Researcher",
+    name: "Satellite Analyst",
+    org: "USDA Research — MSU",
+    role: "Student Researcher",
+    hp: 90,
+    location: "Michigan & Sundarbans",
+    dates: "Jun 2025 – Jul 2025",
+    rarity: "Rare",
+    moves: [
+      {
+        name: "Orbital Scan",
+        cost: ["grass", "water"],
+        damage: "60",
+        text: "Reads Sentinel-1 SAR, Sentinel-2 and Landsat-8/9 imagery via Earth Engine.",
+      },
+      {
+        name: "Mangrove Watch",
+        cost: ["grass", "grass", "psychic"],
+        damage: "90",
+        text: "Tracks deforestation and floods 2020–2025 with NDVI and MNDWI indices.",
+      },
+    ],
+    weakness: "Cloud cover",
+    resistance: "Big rasters −20",
+    retreat: 1,
+    flavor: "Watches forests and floodplains from 700 km up, one pixel at a time.",
+    stack: ["Google Earth Engine", "ArcGIS Pro", "MATLAB", "Python", "NumPy", "Matplotlib"],
+    bullets: [
+      "Analyzed environmental changes across Michigan and the Sundarbans (India) using Sentinel-1 SAR, Sentinel-2 and Landsat-8/9 data with Google Earth Engine, NASA AppEEARS and ArcGIS Pro.",
+      "Processed and visualized temporal trends in mangrove deforestation and flood patterns (2020–2025) in MATLAB, computing MNDWI and NDVI to assess water presence and vegetation health.",
+      "Integrated SAR-derived flood mapping with geospatial overlays and statistical analysis in Python, NumPy and Matplotlib, culminating in a technical report on climate-related hydrological shifts.",
+    ],
+  },
+];
+
+export const projects: CardData[] = [
+  {
+    id: "microfrontend",
+    number: "005",
+    type: "psychic",
+    stage: "Project · Spring 2026",
+    name: "Plugin Platform",
+    org: "Context-Driven UI Framework",
+    role: "Micro-frontend Plugin Platform",
+    hp: 140,
+    location: "Personal project",
+    dates: "Spring 2026",
+    rarity: "Holo Rare",
+    moves: [
+      {
+        name: "Module Federation",
+        cost: ["psychic", "psychic"],
+        damage: "80",
+        text: "Loads remote plugin apps into a shared Angular 19 host at runtime.",
+      },
+      {
+        name: "Tenant Shift",
+        cost: ["psychic", "steel", "electric"],
+        damage: "130",
+        text: "Registry + admin flow configures plugins per tenant, no host rebuild needed.",
+      },
+    ],
+    weakness: "Version skew",
+    resistance: "Rebuilds −50",
+    retreat: 2,
+    flavor: "A host that never needs redeploying: new features just plug in.",
+    stack: ["Angular 19", "TypeScript", "Angular Material", "Module Federation", "RxJS", "Java 17", "Quarkus", "Maven"],
+    bullets: [
+      "Designed a multi-tenant micro-frontend platform using Angular 19, TypeScript, Angular Material and Module Federation, letting remote plugin apps load dynamically into a shared host at runtime.",
+      "Built a configurable plugin registry and admin workflow covering tenant metadata, remote module registration, plugin bundles, asset uploads, runtime configuration and lifecycle management, all without rebuilding the host.",
+      "Implemented dynamic module loading, schema-driven UI configuration and event-driven host/remote communication with RxJS, Observables, Custom Events and shared runtime context.",
+      "Integrated with a Java 17 / Quarkus backend over REST for plugin registration, CRUD, configuration persistence, file uploads and injection-history tracking, built with Maven.",
+    ],
+  },
+];
+
+export const activities = [
+  {
+    title: "Scholarship Chairman",
+    org: "Kappa Sigma · Michigan State University",
+    dates: "Sep 2022 – Aug 2026",
+  },
+  {
+    title: "Dean's List Award",
+    org: "MSU College of Engineering",
+    dates: "",
+  },
+];

@@ -26,6 +26,8 @@ export interface CardData {
   flavor: string;
   stack: string[];
   bullets: string[];
+  /** Optional buttons shown under a project: GitHub repo and live demo. */
+  links?: { repo?: string; live?: string };
 }
 
 export const profile = {
@@ -208,6 +210,17 @@ export const experience: CardData[] = [
   },
 ];
 
+/**
+ * Projects, newest first. To add one, copy an entry and change every field:
+ * - id: kebab-case, unique.  number: leave as-is; renumberCards() below sets it.
+ * - type: electric (AI/backend), water (mobile/web UI), fire (leadership/shipped
+ *   product), grass (data/science), psychic (architecture/frameworks), steel (infra/tooling).
+ * - rarity: "Rare" (art-only foil), "Holo Rare" (full foil), "Ultra Rare" (gold, sparkles).
+ * - moves: exactly 2; damage grows with the move; text under ~90 chars so it fits the card.
+ * - name: under ~14 characters or it gets cut off on the card.
+ * - stack: first 4 items appear as tags in the card art.
+ * - links: repo and/or live URLs.
+ */
 export const projects: CardData[] = [
   {
     id: "microfrontend",
@@ -248,6 +261,16 @@ export const projects: CardData[] = [
     ],
   },
 ];
+
+/** Card numbers run through experience, then projects: 001, 002, ... */
+function renumberCards() {
+  [...experience, ...projects].forEach((c, i) => {
+    c.number = String(i + 1).padStart(3, "0");
+  });
+}
+renumberCards();
+
+export const SET_TOTAL = String(experience.length + projects.length).padStart(3, "0");
 
 export const activities = [
   {

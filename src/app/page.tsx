@@ -148,6 +148,7 @@ export default function Home() {
         <section id="projects" className="scroll-mt-20 py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <SectionHeading kicker="Projects · Promo" title="Built for fun (and scale)" />
+            <div className="space-y-24">
             {projects.map((p) => (
               <div key={p.id} className="grid items-center gap-12 lg:grid-cols-[320px_1fr]">
                 <CardCollection cards={[p]} layout="single" />
@@ -172,9 +173,29 @@ export default function Home() {
                       </span>
                     ))}
                   </div>
+                  {p.links && (
+                    <div className="mt-6 flex flex-wrap gap-3">
+                      {p.links.repo && (
+                        <IconLink href={p.links.repo} label="Code">
+                          <GithubIcon />
+                        </IconLink>
+                      )}
+                      {p.links.live && (
+                        <a
+                          href={p.links.live}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="rounded-full bg-foreground px-4 py-2.5 text-sm font-semibold text-background transition hover:bg-white"
+                        >
+                          Live demo ↗
+                        </a>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
+            </div>
           </div>
         </section>
 

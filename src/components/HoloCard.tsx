@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { CardData } from "@/data/resume";
+import { SET_TOTAL, type CardData } from "@/data/resume";
 import { CardArt } from "./CardArt";
 import { TYPE_COLORS, TypeIcon } from "./TypeIcon";
 
@@ -162,7 +162,7 @@ export function HoloCard({ card, onOpen, className, restRotate = 0 }: Props) {
           <div className="tc-footer">
             <span>{card.dates}</span>
             <span>
-              VG {card.number}/005 {ultra ? "★★" : "★"} {card.rarity}
+              VG {card.number}/{SET_TOTAL} {ultra ? "★★" : "★"} {card.rarity}
             </span>
           </div>
         </div>

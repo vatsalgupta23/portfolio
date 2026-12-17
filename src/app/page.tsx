@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { CardCollection } from "@/components/CardCollection";
 import { activities, experience, profile, projects, skills } from "@/data/resume";
 
@@ -32,7 +33,14 @@ function Section({
   );
 }
 
-export default function Home() {
+// cacheComponents would otherwise reject a page that blocks on connection()
+// outside <Suspense>. Blocking is intended: a prerendered static shell would
+// ship Next's scripts without the per-request CSP nonce.
+export const instant = false;
+
+export default async function Home() {
+  // Render per request so the proxy's CSP nonce reaches Next's scripts.
+  await connection();
   const heroCards = [experience[1], experience[0], experience[2]];
 
   return (

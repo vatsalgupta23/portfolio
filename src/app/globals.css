@@ -424,3 +424,93 @@ a.ink-link:hover {
 .anim-fade {
   animation: fade-in 0.25s ease-out;
 }
+
+/* ============================================================
+   3D view switch
+   html[data-view="3d"] is set before first paint by the <head> script
+   (src/app/view-script.ts) and removed on any 3D failure. Without it, the
+   page is the plain 2D site and none of the binder chrome shows.
+   ============================================================ */
+
+.binder-poster,
+.binder-bar,
+.binder-stage {
+  display: none;
+}
+
+/* The 2D site stays readable to screen readers, only visually hidden. */
+html[data-view="3d"] [data-classic][data-enhance] {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+html[data-view="3d"]:has([data-enhance]),
+html[data-view="3d"]:has([data-enhance]) body {
+  overflow: hidden;
+  height: 100%;
+}
+
+html[data-view="3d"] .binder-stage {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: #3b2a1e;
+}
+
+html[data-view="3d"] .binder-poster {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: #3b2a1e;
+  transition: opacity 0.6s ease-out;
+}
+.binder-poster[data-hidden="true"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+html[data-view="3d"] .binder-bar {
+  display: flex;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 1.1rem;
+  padding: 0.9rem 1.1rem;
+  color: #f3ead8;
+  font-size: 0.9rem;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+.binder-bar span {
+  font-size: 1.05rem;
+  margin-right: 0.4rem;
+}
+.binder-bar a {
+  font-family: var(--font-mono-face), monospace;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  text-decoration-color: rgba(243, 234, 216, 0.45);
+}
+.binder-bar a:hover,
+.binder-bar a:focus-visible {
+  text-decoration-color: currentColor;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .binder-poster {
+    transition-duration: 0.2s;
+  }
+}

@@ -11,6 +11,7 @@ describe("buildCsp", () => {
     expect(csp).toContain("img-src 'self' blob: data:");
     expect(csp).toContain("font-src 'self'");
     expect(csp).toContain("connect-src 'self'");
+    expect(csp).toContain("worker-src 'self' blob:");
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("base-uri 'self'");
     expect(csp).toContain("form-action 'self'");

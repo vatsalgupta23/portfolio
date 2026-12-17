@@ -223,6 +223,44 @@ export const experience: CardData[] = [
  */
 export const projects: CardData[] = [
   {
+    id: "startup-trading",
+    number: "006",
+    type: "water",
+    stage: "Project · Fall 2026",
+    name: "Startup Trade",
+    org: "StartupTrading",
+    role: "Fractional Startup Investing Platform",
+    hp: 110,
+    location: "Personal project",
+    dates: "Fall 2026",
+    rarity: "Rare",
+    moves: [
+      {
+        name: "Fraction Split",
+        cost: ["water"],
+        damage: "40",
+        text: "Invest from $100 in SPV units; the cap table shows each investor's slice.",
+      },
+      {
+        name: "Limit Guard",
+        cost: ["water", "steel", "electric"],
+        damage: "90",
+        text: "Enforces Reg CF investor limits, round caps and the 48-hour cancel cutoff.",
+      },
+    ],
+    weakness: "Thin liquidity",
+    resistance: "Overinvesting −30",
+    retreat: 1,
+    flavor: "Own a sliver of the next big thing, starting at $100.",
+    stack: ["Next.js 15", "TypeScript", "Prisma", "Tailwind CSS", "React 19", "SQLite"],
+    bullets: [
+      "Built a full-stack startup investing MVP in Next.js 15, React 19 and TypeScript where investors buy fractional units of a per-startup crowdfunding SPV that sits as one holder on the company's cap table.",
+      "Modeled users, raises, investments and a waitlist in Prisma, with server actions that enforce Regulation Crowdfunding rules: 12-month investor limits, round allocation, minimums and the 48-hour cancellation cutoff.",
+      "Shipped investor, founder and admin flows: browse and filter raises, invest with live ownership math, track a portfolio with 1-year resale dates, submit a raise, and approve listings from a review queue.",
+    ],
+    links: { repo: "https://github.com/vatsalgupta23/startup-trading" },
+  },
+  {
     id: "microfrontend",
     number: "005",
     type: "psychic",

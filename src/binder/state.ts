@@ -90,9 +90,9 @@ export function createReducer(spreads: Spread[]) {
         const spreadIdx = spreads.findIndex((sp) =>
           [sp.left, sp.right].some((p) => p !== null && sectionOfPage(p) === a.section),
         );
-        if (s.mode === "spread") return { ...s, index: Math.max(0, spreadIdx) };
+        if (s.mode === "spread") return { ...s, open: true, index: Math.max(0, spreadIdx) };
         const page = pages.findIndex((p) => sectionOfPage(p) === a.section);
-        return { ...s, index: Math.max(0, page) };
+        return { ...s, open: true, index: Math.max(0, page) };
       }
       case "setMode": {
         if (a.mode === s.mode) return s;

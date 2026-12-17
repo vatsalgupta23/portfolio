@@ -48,6 +48,9 @@ describe("goto", () => {
     expect(reduce(opened, { type: "goto", section: "contact" }).index).toBe(2);
     expect(reduce({ ...opened, index: 2 }, { type: "goto", section: "about" }).index).toBe(0);
   });
+  it("opens a closed binder and lands on the section", () => {
+    expect(reduce(initialState, { type: "goto", section: "projects" })).toMatchObject({ open: true, index: 1 });
+  });
   it("lands on the section's first page in single mode", () => {
     const s: BinderState = { ...opened, mode: "single" };
     expect(reduce(s, { type: "goto", section: "experience" }).index).toBe(2);

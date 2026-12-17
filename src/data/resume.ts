@@ -251,13 +251,17 @@ export const projects: CardData[] = [
     resistance: "Overinvesting −30",
     retreat: 1,
     flavor: "A slice of a startup's cap table, from $100.",
-    stack: ["Next.js 15", "TypeScript", "Prisma", "Tailwind CSS", "React 19", "SQLite"],
+    stack: ["Next.js 15", "TypeScript", "PostgreSQL", "Prisma", "React 19", "Tailwind CSS", "Neon", "Vercel"],
     bullets: [
       "Built a full-stack startup investing MVP in Next.js 15, React 19 and TypeScript where investors buy fractional units of a per-startup crowdfunding SPV that sits as one holder on the company's cap table.",
       "Modeled users, raises, investments and a waitlist in Prisma, with server actions that enforce Regulation Crowdfunding rules: 12-month investor limits, round allocation, minimums and the 48-hour cancellation cutoff.",
       "Shipped investor, founder and admin flows: browse and filter raises, invest with live ownership math, track a portfolio with 1-year resale dates, submit a raise, and approve listings from a review queue.",
+      "Deployed on Vercel with Neon Postgres and migrations on every deploy, behind a GitHub Actions pipeline (lint, tests, CodeQL, secret scanning) and hardened with signed HttpOnly sessions, a nonce-based CSP, rate limiting and serializable transactions.",
     ],
-    links: { repo: "https://github.com/vatsalgupta23/startup-trading" },
+    links: {
+      repo: "https://github.com/vatsalgupta23/startup-trading",
+      live: "https://startup-trading.vercel.app",
+    },
   },
   {
     id: "microfrontend",

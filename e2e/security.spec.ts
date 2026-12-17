@@ -52,3 +52,17 @@ test("home page loads with no CSP violations and inline styles applied", async (
 
   expect(messages.filter((m) => /Content[- ]Security[- ]Policy/i.test(m))).toEqual([]);
 });
+
+test("404 page loads with no CSP violations", async ({ page }) => {
+  const messages: string[] = [];
+  page.on("console", (m) => messages.push(m.text()));
+  page.on("pageerror", (e) => messages.push(e.message));
+
+  const res = await page.goto("/this-page-does-not-exist");
+  expect(res?.status()).toBe(404);
+  expect(res!.headers()["content-security-policy"]).toContain("'nonce-");
+  await page.waitForLoadState("networkidle");
+
+  await expect(page.getByRole("link", { name: /home/i })).toBeVisible();
+  expect(messages.filter((m) => /Content[- ]Security[- ]Policy/i.test(m))).toEqual([]);
+});

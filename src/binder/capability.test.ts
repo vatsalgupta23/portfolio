@@ -101,6 +101,8 @@ describe("VIEW_SCRIPT", () => {
     expect(timers).toHaveLength(1);
     timers[0]();
     expect(dataset.view).toBeUndefined();
+    // A late BinderMount must not switch back to 3D.
+    expect(dataset.binder).toBe("timeout");
   });
 
   it("keeps 3D once the binder has mounted", () => {

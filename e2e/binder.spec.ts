@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page, type Route } from "@playwright/test";
 import { experience, projects } from "../src/data/resume";
 import { canUse3D } from "../src/binder/capability";
 
@@ -101,12 +101,14 @@ test("losing the WebGL context brings the 2D site back", async ({ page }) => {
   await expectClassicShown(page);
 });
 
-test("a failed 3D chunk brings the 2D site back", async ({ page }) => {
-  // Chunks named in the HTML (script tags and the RSC payload) are what the
-  // page needs to boot; any chunk fetched later is the lazily loaded scene.
-  // Abort those.
+/**
+ * Intercepts the scene chunk: chunks named in the HTML of / (script tags and
+ * the RSC payload) are what the page needs to boot; any chunk fetched later
+ * is the lazily loaded scene, and `onLazy` decides what happens to it.
+ */
+async function interceptSceneChunk(page: Page, onLazy: (route: Route) => Promise<void> | void) {
   let bootChunks: Set<string> | null = null;
-  const aborted: string[] = [];
+  const lazy: string[] = [];
   await page.route("/", async (route) => {
     const res = await route.fetch();
     const html = await res.text();
@@ -116,16 +118,52 @@ test("a failed 3D chunk brings the 2D site back", async ({ page }) => {
   await page.route(/\/_next\/static\/chunks\/[\w.~-]+\.js/, (route) => {
     const name = route.request().url().match(/static\/chunks\/[\w.~-]+\.js/)![0];
     if (bootChunks && !bootChunks.has(name)) {
-      aborted.push(name);
-      return route.abort();
+      lazy.push(name);
+      return onLazy(route);
     }
     return route.continue();
   });
+  return lazy;
+}
+
+test("a failed 3D chunk brings the 2D site back", async ({ page }) => {
+  const aborted = await interceptSceneChunk(page, (route) => route.abort());
 
   await page.goto("/");
   await skipUnless3D(page);
-  await expect(page.locator("html")).not.toHaveAttribute("data-view", /.*/, { timeout: 10_000 });
+  // The page's JS booted, so the error boundary (not the <head> watchdog,
+  // which only fires when nothing mounted) did the recovery.
+  await expect(page.locator("html")).toHaveAttribute("data-binder", "mounted");
+  await expect(page.locator("html")).not.toHaveAttribute("data-view", /.*/, { timeout: 8_000 });
+  await expect(page.locator("html")).toHaveAttribute("data-binder", "mounted");
   expect(aborted.length).toBeGreaterThan(0);
   await expect(page.locator("canvas")).toHaveCount(0);
   await expectClassicShown(page);
+});
+
+test("a scene chunk that never arrives brings the 2D site back", async ({ page }) => {
+  test.setTimeout(45_000);
+  // Hold the request open forever: no error ever reaches the error boundary.
+  const held = await interceptSceneChunk(page, () => new Promise<void>(() => {}));
+
+  await page.goto("/");
+  await skipUnless3D(page);
+  await expect(page.locator("html")).toHaveAttribute("data-view", "3d");
+  await expect(page.locator("html")).toHaveAttribute("data-binder", "mounted");
+  // BinderMount's first-frame deadline (FIRST_FRAME_DEADLINE_MS, 12 s).
+  await expect(page.locator("html")).not.toHaveAttribute("data-view", /.*/, { timeout: 20_000 });
+  expect(held.length).toBeGreaterThan(0);
+  await expect(page.locator("canvas")).toHaveCount(0);
+  await expectClassicShown(page);
+});
+
+test("client navigation to / enters the 3D view", async ({ page }) => {
+  await page.goto("/this-page-does-not-exist");
+  await skipUnless3D(page);
+  expect(await page.locator("html").getAttribute("data-view")).toBeNull();
+  // next/link keeps the root layout, so the <head> script doesn't run again.
+  await page.getByRole("link", { name: /home/i }).click();
+  await expect(page).toHaveURL("/");
+  await expect(page.locator("html")).toHaveAttribute("data-view", "3d");
+  await expect(page.locator("canvas")).toHaveCount(1, { timeout: 10_000 });
 });

@@ -10,13 +10,21 @@ import Scene from "./Scene";
  * the 2D site. Any failure (context creation, context loss, a render error)
  * calls onFallback, which removes html[data-view] and brings the 2D site back.
  */
-export default function BinderApp({ onFallback }: { onFallback: () => void }) {
+export default function BinderApp({
+  onFallback,
+  onFirstFrame: notifyFirstFrame,
+}: {
+  onFallback: () => void;
+  /** Called once the scene has drawn (BinderMount's first-frame deadline). */
+  onFirstFrame: () => void;
+}) {
   const spreads = useMemo(() => buildSpreads(experience, projects), []);
 
   const onFirstFrame = useCallback(() => {
     // The scene has drawn: fade the static poster out (CSS transition).
     document.querySelector<HTMLElement>("[data-poster]")?.setAttribute("data-hidden", "true");
-  }, []);
+    notifyFirstFrame();
+  }, [notifyFirstFrame]);
 
   return (
     <div className="binder-stage">

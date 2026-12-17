@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Component, useLayoutEffect, useSyncExternalStore, type ReactNode } from "react";
+import { Component, useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { canUse3D, probeEnv } from "./capability";
 
 /**
@@ -26,6 +26,13 @@ function subscribe(onChange: () => void) {
 const is3D = () => document.documentElement.dataset.view === "3d";
 const onServer = () => false;
 
+/**
+ * If the scene hasn't drawn its first frame this long after the 3D view
+ * starts (a chunk request that hangs, a canvas that never gets a size, a
+ * scene that suspends forever), give up and show the 2D site.
+ */
+export const FIRST_FRAME_DEADLINE_MS = 12_000;
+
 /** Turns a failed scene chunk (or any render error in the scene) into the 2D site. */
 class FallbackBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -43,12 +50,16 @@ class FallbackBoundary extends Component<{ children: ReactNode }, { failed: bool
 
 export function BinderMount() {
   const active = useSyncExternalStore(subscribe, is3D, onServer);
+  const drewFrame = useRef(false);
 
   useLayoutEffect(() => {
     const root = document.documentElement;
-    // In development, React's Strict Mode remount resets <html> attributes the
-    // <head> script set; re-apply them. Production never takes this branch.
-    if (process.env.NODE_ENV !== "production" && !fellBack && !is3D() && canUse3D(probeEnv())) {
+    // Apply the same rules on mount: a client navigation to / (e.g. the 404
+    // page's link) keeps the root layout, so the <head> script doesn't re-run;
+    // in development, Strict Mode's remount also resets <html> attributes.
+    // Skipped after a fallback, or when the <head> watchdog already gave up
+    // on this page load (the visitor is reading the 2D site by now).
+    if (!fellBack && !is3D() && root.dataset.binder !== "timeout" && canUse3D(probeEnv())) {
       root.dataset.view = "3d";
     }
     // Tells the <head> script's watchdog that the page's JavaScript booted.
@@ -60,10 +71,26 @@ export function BinderMount() {
     };
   }, []);
 
+  // The 3D view only counts once the scene has drawn a frame.
+  useEffect(() => {
+    if (!active || drewFrame.current) return;
+    const timer = window.setTimeout(() => {
+      if (!drewFrame.current) {
+        console.warn("3D scene never drew a frame, showing the 2D site instead.");
+        fallBackTo2D();
+      }
+    }, FIRST_FRAME_DEADLINE_MS);
+    return () => window.clearTimeout(timer);
+  }, [active]);
+
+  const onFirstFrame = useCallback(() => {
+    drewFrame.current = true;
+  }, []);
+
   if (!active) return null;
   return (
     <FallbackBoundary>
-      <BinderApp onFallback={fallBackTo2D} />
+      <BinderApp onFallback={fallBackTo2D} onFirstFrame={onFirstFrame} />
     </FallbackBoundary>
   );
 }

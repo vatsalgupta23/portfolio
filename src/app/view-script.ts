@@ -8,7 +8,9 @@
  * Watchdog: if the page's JavaScript never boots (blocked or failed bundle),
  * BinderApp never marks <html data-binder="mounted">, so after 10 s the
  * script removes data-view and the 2D site comes back instead of a poster
- * that never turns into a binder.
+ * that never turns into a binder. It marks data-binder="timeout" so a late
+ * BinderMount doesn't switch the visitor back to 3D mid-read. Once the JS
+ * has booted, BinderMount's own first-frame deadline takes over.
  *
  * Plain ES5, no eval or Function constructor; it only reads globals.
  */
@@ -22,5 +24,5 @@ var c=navigator.connection;var saveData=!!(c&&c.saveData);
 if(!webgl2||cores<=2||saveData)return;
 var root=document.documentElement;
 root.dataset.view="3d";
-setTimeout(function(){if(root.dataset.binder!=="mounted")delete root.dataset.view},10000);
+setTimeout(function(){if(root.dataset.binder!=="mounted"){root.dataset.binder="timeout";delete root.dataset.view}},10000);
 }catch(e){}})();`;

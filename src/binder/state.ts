@@ -1,4 +1,4 @@
-import { pagesInOrder, type PageContent, type Section, type Spread } from "./layout";
+import { pagesInOrder, sectionStart, type PageContent, type Section, type Spread } from "./layout";
 
 export type Mode = "spread" | "single";
 export type BinderState = {
@@ -8,6 +8,8 @@ export type BinderState = {
   index: number;
   inspecting: string | null;
   flipped: boolean;
+  /** Section targeted by the last `goto`; cleared by next/prev. */
+  anchor: Section | null;
 };
 export type BinderAction =
   | { type: "open" }
@@ -27,6 +29,7 @@ export const initialState: BinderState = {
   index: 0,
   inspecting: null,
   flipped: false,
+  anchor: null,
 };
 
 function sectionOfPage(page: PageContent): Section {
@@ -83,29 +86,41 @@ export function createReducer(spreads: Spread[]) {
         return s.open ? { ...s, open: false } : s;
       case "next":
         if (!s.open) return { ...s, open: true };
-        return { ...s, index: clamp(s.index + 1, lastIndex(s.mode)) };
+        return { ...s, anchor: null, index: clamp(s.index + 1, lastIndex(s.mode)) };
       case "prev":
-        return { ...s, index: clamp(s.index - 1, lastIndex(s.mode)) };
+        return { ...s, anchor: null, index: clamp(s.index - 1, lastIndex(s.mode)) };
       case "goto": {
-        const spreadIdx = spreads.findIndex((sp) =>
-          [sp.left, sp.right].some((p) => p !== null && sectionOfPage(p) === a.section),
-        );
-        if (s.mode === "spread") return { ...s, open: true, index: Math.max(0, spreadIdx) };
-        const page = pages.findIndex((p) => sectionOfPage(p) === a.section);
-        return { ...s, open: true, index: Math.max(0, page) };
+        const spreadIdx = sectionStart(spreads, a.section);
+        if (s.mode === "spread") return { ...s, open: true, anchor: a.section, index: spreadIdx };
+        const first = 2 * spreadIdx;
+        const page = pages[first] && sectionOfPage(pages[first]) !== a.section &&
+          pages[first + 1] && sectionOfPage(pages[first + 1]) === a.section
+          ? first + 1
+          : first;
+        return { ...s, open: true, anchor: a.section, index: clamp(page, pages.length - 1) };
       }
       case "setMode": {
         if (a.mode === s.mode) return s;
+        const held = s.inspecting !== null ? pageHoldingCard(pages, s.inspecting) : -1;
         if (a.mode === "single") {
-          let page = s.index * 2;
-          if (s.inspecting !== null && pageHoldingCard(pages, s.inspecting) === page + 1) page += 1;
+          let page = held !== -1 ? held : s.index * 2;
+          if (held === -1 && s.anchor !== null) {
+            const [l, r] = [pages[page], pages[page + 1]];
+            if (l && r && sectionOfPage(l) !== s.anchor && sectionOfPage(r) === s.anchor) page += 1;
+          }
           return { ...s, mode: "single", index: clamp(page, pages.length - 1) };
         }
-        return { ...s, mode: "spread", index: clamp(Math.floor(s.index / 2), spreads.length - 1) };
+        const idx = held !== -1 ? Math.floor(held / 2) : Math.floor(s.index / 2);
+        return { ...s, mode: "spread", index: clamp(idx, spreads.length - 1) };
       }
       case "inspect":
         if (!cardIds.includes(a.cardId)) return s;
-        return { ...s, inspecting: a.cardId, flipped: false };
+        return {
+          ...s,
+          inspecting: a.cardId,
+          flipped: false,
+          index: indexForPage(s.mode, pageHoldingCard(pages, a.cardId)),
+        };
       case "release":
       case "flip":
       case "inspectNeighbor":
@@ -120,11 +135,14 @@ export function currentSection(state: BinderState, spreads: Spread[]): Section {
     const held = pageHoldingCard(pages, state.inspecting);
     if (held !== -1) return sectionOfPage(pages[held]);
   }
+  let visible: PageContent[];
   if (state.mode === "single") {
     const page = pages[clamp(state.index, pages.length - 1)];
-    return page ? sectionOfPage(page) : "about";
+    visible = page ? [page] : [];
+  } else {
+    const spread = spreads[clamp(state.index, spreads.length - 1)];
+    visible = [spread?.left, spread?.right].filter((p): p is PageContent => !!p);
   }
-  const spread = spreads[clamp(state.index, spreads.length - 1)];
-  const page = spread?.left ?? spread?.right;
-  return page ? sectionOfPage(page) : "about";
+  if (state.anchor !== null && visible.some((p) => sectionOfPage(p) === state.anchor)) return state.anchor;
+  return visible[0] ? sectionOfPage(visible[0]) : "about";
 }

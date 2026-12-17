@@ -13,7 +13,7 @@ const opened: BinderState = { ...initialState, open: true };
 
 describe("initialState", () => {
   it("is closed, spread mode, nothing inspected", () => {
-    expect(initialState).toEqual({ open: false, mode: "spread", index: 0, inspecting: null, flipped: false });
+    expect(initialState).toEqual({ open: false, mode: "spread", index: 0, inspecting: null, flipped: false, anchor: null });
   });
 });
 
@@ -159,5 +159,51 @@ describe("currentSection", () => {
       currentSection({ ...opened, mode: "single", index: i }, spreads),
     );
     expect(sections).toEqual(["about", "about", "experience", "projects", "contact", "contact"]);
+  });
+});
+
+describe("inspect syncs index", () => {
+  it("moves to the page holding an off-spread card, and round-trips modes", () => {
+    const id = projects[0].id; // on spread 1 / page 3
+    const s = reduce({ ...opened, index: 0 }, { type: "inspect", cardId: id });
+    expect(s.index).toBe(1);
+    const single = reduce(s, { type: "setMode", mode: "single" });
+    expect(single).toMatchObject({ index: 3, inspecting: id });
+    expect(reduce(single, { type: "setMode", mode: "spread" })).toMatchObject({ index: 1, inspecting: id });
+  });
+  it("setMode derives from the inspected card even if index is stale", () => {
+    const id = projects[0].id;
+    const stale: BinderState = { ...opened, index: 0, inspecting: id };
+    expect(reduce(stale, { type: "setMode", mode: "single" }).index).toBe(3);
+    const staleSingle: BinderState = { ...opened, mode: "single", index: 0, inspecting: id };
+    expect(reduce(staleSingle, { type: "setMode", mode: "spread" }).index).toBe(1);
+  });
+  it("inspect in single mode lands on the page", () => {
+    const s = reduce({ ...opened, mode: "single" }, { type: "inspect", cardId: projects[0].id });
+    expect(s.index).toBe(3);
+  });
+});
+
+describe("anchor", () => {
+  it("goto records the anchor and currentSection announces it", () => {
+    const s = reduce(opened, { type: "goto", section: "projects" });
+    expect(s.anchor).toBe("projects");
+    expect(currentSection(s, spreads)).toBe("projects");
+    const single = reduce(s, { type: "setMode", mode: "single" });
+    expect(currentSection(single, spreads)).toBe("projects");
+    expect(single.index).toBe(3);
+  });
+  it("next/prev clear the anchor", () => {
+    const s = reduce(opened, { type: "goto", section: "projects" });
+    expect(reduce(s, { type: "next" }).anchor).toBeNull();
+    expect(reduce(s, { type: "prev" }).anchor).toBeNull();
+    expect(currentSection(reduce(s, { type: "prev" }), spreads)).toBe("about");
+  });
+  it("ignores an anchor whose section is not visible", () => {
+    expect(currentSection({ ...opened, index: 0, anchor: "projects" }, spreads)).toBe("about");
+  });
+  it("an inspected card wins over the anchor", () => {
+    const s = reduce(reduce(opened, { type: "goto", section: "projects" }), { type: "inspect", cardId: experience[0].id });
+    expect(currentSection(s, spreads)).toBe("experience");
   });
 });

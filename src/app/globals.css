@@ -1,14 +1,14 @@
 @import "tailwindcss";
 
 :root {
-  --background: #090b14;
-  --surface: #11152a;
-  --surface-2: #171c36;
-  --line: rgba(255, 255, 255, 0.08);
-  --foreground: #e9ecf7;
-  --muted: #9aa2bf;
-  --accent: #f6c823;
-  --accent-2: #a46cf2;
+  --background: #f1ece2;
+  --surface: #f8f5ee;
+  --surface-2: #e8e1d3;
+  --line: rgba(33, 28, 20, 0.16);
+  --foreground: #1d1a15;
+  --muted: #6a6253;
+  --accent: #b3341f;
+  --accent-2: #24456f;
 }
 
 @theme inline {
@@ -20,34 +20,37 @@
   --color-muted: var(--muted);
   --color-accent: var(--accent);
   --color-accent-2: var(--accent-2);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-display: var(--font-display);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-mono-face);
+  --font-serif: var(--font-serif);
 }
 
 html {
   scroll-behavior: smooth;
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 body {
-  background: var(--background);
+  background-color: var(--background);
+  /* faint paper grain */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .17 0 0 0 0 .12 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   color: var(--foreground);
 }
 
-.bg-stage {
-  background:
-    radial-gradient(60rem 40rem at 85% -10%, rgba(164, 108, 242, 0.18), transparent 60%),
-    radial-gradient(50rem 35rem at -10% 20%, rgba(246, 200, 35, 0.1), transparent 60%),
-    radial-gradient(40rem 30rem at 60% 110%, rgba(61, 156, 240, 0.12), transparent 60%);
+::selection {
+  background: #f3d36b;
 }
 
-.bg-grid {
-  background-image:
-    linear-gradient(var(--line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--line) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: radial-gradient(ellipse at 50% 0%, black 30%, transparent 75%);
+a.ink-link {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  transition: text-decoration-color 0.15s;
+}
+a.ink-link:hover {
+  text-decoration-color: var(--accent);
+  color: var(--accent);
 }
 
 /* ============================================================
@@ -71,7 +74,7 @@ body {
   width: 100%;
   aspect-ratio: 63 / 88;
   container-type: inline-size;
-  border-radius: 4.6cqw;
+  border-radius: 3cqw;
   text-align: left;
   cursor: pointer;
   isolation: isolate;
@@ -79,8 +82,8 @@ body {
   transform: perspective(1000px) rotate(var(--rest)) rotateX(var(--rx)) rotateY(var(--ry))
     scale(calc(1 + var(--hover) * 0.04));
   box-shadow:
-    0 calc(2cqw + var(--hover) * 6cqw) calc(6cqw + var(--hover) * 10cqw) -2cqw rgba(0, 0, 0, 0.7),
-    0 0 calc(var(--hover) * 12cqw) calc(var(--hover) * -2cqw) var(--type);
+    0 0.6cqw 1.2cqw rgba(40, 30, 15, 0.25),
+    0 calc(2cqw + var(--hover) * 5cqw) calc(5cqw + var(--hover) * 8cqw) -2cqw rgba(40, 30, 15, 0.35);
   will-change: transform;
   outline: none;
 }
@@ -92,7 +95,7 @@ body {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  padding: 3.2cqw;
+  padding: 3.4cqw;
   overflow: hidden;
   background:
     linear-gradient(135deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 40%),
@@ -106,13 +109,13 @@ body {
 
 .tc-inner {
   height: 100%;
-  border-radius: 2.6cqw;
+  border-radius: 1.2cqw;
   padding: 2.6cqw 3.4cqw 2.2cqw;
   display: flex;
   flex-direction: column;
   gap: 1.3cqw;
   color: #1b1d27;
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-family: var(--font-body), system-ui, sans-serif;
   background:
     radial-gradient(120% 60% at 50% 0%, rgba(255, 255, 255, 0.85), transparent 70%),
     linear-gradient(180deg, var(--type-light) 0%, color-mix(in srgb, var(--type-light) 70%, var(--type)) 100%);
@@ -126,7 +129,7 @@ body {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   padding: 0.3cqw 2cqw 0.3cqw 1.6cqw;
-  border-radius: 0 3cqw 3cqw 0;
+  border-radius: 0 1.2cqw 1.2cqw 0;
   margin-left: -3.4cqw;
   color: #fff;
   background: linear-gradient(90deg, var(--type-dark), var(--type));
@@ -139,7 +142,7 @@ body {
 }
 .tc-name {
   flex: 1;
-  font-family: var(--font-display), var(--font-geist-sans), sans-serif;
+  font-family: var(--font-card), sans-serif;
   font-size: 6.6cqw;
   font-weight: 800;
   line-height: 1;
@@ -149,7 +152,7 @@ body {
   text-overflow: ellipsis;
 }
 .tc-hp {
-  font-family: var(--font-display), sans-serif;
+  font-family: var(--font-card), sans-serif;
   font-size: 6.4cqw;
   font-weight: 800;
   color: #c2261b;
@@ -184,7 +187,7 @@ body {
 .tc-art {
   position: relative;
   aspect-ratio: 16 / 9.6;
-  border-radius: 1cqw;
+  border-radius: 0.4cqw;
   overflow: hidden;
   border: 1.1cqw solid transparent;
   background:
@@ -207,7 +210,7 @@ body {
 }
 .tc-art-token {
   position: absolute;
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--font-mono-face), monospace;
   font-size: 4.4cqw;
   font-weight: 600;
   color: #fff;
@@ -258,13 +261,13 @@ body {
 }
 .tc-move-name {
   flex: 1;
-  font-family: var(--font-display), sans-serif;
+  font-family: var(--font-card), sans-serif;
   font-size: 4.5cqw;
   font-weight: 800;
   letter-spacing: -0.01em;
 }
 .tc-dmg {
-  font-family: var(--font-display), sans-serif;
+  font-family: var(--font-card), sans-serif;
   font-size: 5.4cqw;
   font-weight: 800;
 }

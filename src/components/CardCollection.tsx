@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import type { CardData } from "@/data/resume";
 import { HoloCard } from "./HoloCard";
-import { TYPE_COLORS } from "./TypeIcon";
 
 export function CardCollection({
   cards,
@@ -29,17 +28,22 @@ export function CardCollection({
   return (
     <>
       {layout === "fan" ? (
-        <div className="relative mx-auto h-[400px] w-full max-w-[420px] sm:h-[460px]">
+        // Sizes are relative to the fan's own width so the outer cards never
+        // poke past the column (and get clipped) at any screen size.
+        <div className="relative mx-auto aspect-[1/0.98] w-full max-w-[440px] [container-type:inline-size]">
           {cards.map((card, i) => {
             const mid = (cards.length - 1) / 2;
             const off = i - mid;
             return (
               <div
                 key={card.id}
-                className="absolute top-4 left-1/2 w-[230px] transition-[z-index] hover:z-30 sm:w-[270px]"
-                style={{ transform: `translateX(calc(-50% + ${off} * clamp(44px, 13vw, 72px))) translateY(${Math.abs(off) * 18}px)`, zIndex: 10 + i }}
+                className="absolute top-[4cqw] left-1/2 w-[56cqw] transition-[z-index] hover:z-30"
+                style={{
+                  transform: `translateX(calc(-50% + ${off * 17}cqw)) translateY(${Math.abs(off) * 4}cqw)`,
+                  zIndex: 10 + i,
+                }}
               >
-                <HoloCard card={card} onOpen={setOpen} restRotate={off * 8} />
+                <HoloCard card={card} onOpen={setOpen} restRotate={off * 7} />
               </div>
             );
           })}
@@ -65,7 +69,7 @@ export function CardCollection({
           role="dialog"
           aria-modal="true"
           aria-label={`${open.role} details`}
-          className="anim-fade fixed inset-0 z-50 overflow-y-auto bg-black/75 backdrop-blur-md"
+          className="anim-fade fixed inset-0 z-50 overflow-y-auto bg-[#1d1a15]/70"
           onClick={() => setOpen(null)}
         >
           <div className="flex min-h-full items-center justify-center p-4 sm:p-8">
@@ -76,47 +80,31 @@ export function CardCollection({
               <div className="mx-auto w-full max-w-[380px]">
                 <HoloCard card={open} />
               </div>
-              <div className="rounded-2xl border border-line bg-surface/95 p-6 sm:p-8">
+              <div className="rounded-sm border border-line bg-surface p-6 shadow-[0_2px_0_rgba(0,0,0,0.04)] sm:p-8">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <p
-                      className="font-mono text-xs tracking-widest uppercase"
-                      style={{ color: TYPE_COLORS[open.type].base }}
-                    >
+                    <p className="font-mono text-xs text-muted">
                       {open.dates} · {open.location}
                     </p>
-                    <h3 className="mt-2 font-display text-2xl font-bold sm:text-3xl">{open.role}</h3>
+                    <h3 className="mt-2 font-serif text-2xl font-semibold sm:text-3xl">{open.role}</h3>
                     <p className="mt-1 text-muted">{open.org}</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setOpen(null)}
-                    className="rounded-full border border-line p-2 text-muted transition hover:border-white/30 hover:text-white"
-                    aria-label="Close"
+                    className="font-mono text-sm text-muted underline decoration-line underline-offset-4 hover:text-accent"
                   >
-                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" />
-                    </svg>
+                    close
                   </button>
                 </div>
-                <ul className="mt-6 space-y-3 text-[15px] leading-relaxed text-foreground/90">
+                <ul className="mt-6 list-disc space-y-3 pl-5 leading-relaxed marker:text-muted">
                   {open.bullets.map((b) => (
-                    <li key={b} className="flex gap-3">
-                      <span
-                        className="mt-2 h-1.5 w-1.5 flex-none rounded-full"
-                        style={{ background: TYPE_COLORS[open.type].base }}
-                      />
-                      <span>{b}</span>
-                    </li>
+                    <li key={b}>{b}</li>
                   ))}
                 </ul>
-                <div className="mt-6 flex flex-wrap gap-2">
-                  {open.stack.map((s) => (
-                    <span key={s} className="rounded-full border border-line bg-surface-2 px-3 py-1 font-mono text-xs text-muted">
-                      {s}
-                    </span>
-                  ))}
-                </div>
+                <p className="mt-6 border-t border-line pt-4 font-mono text-xs leading-relaxed text-muted">
+                  {open.stack.join(", ")}
+                </p>
               </div>
             </div>
           </div>

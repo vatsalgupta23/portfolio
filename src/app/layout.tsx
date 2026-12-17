@@ -1,32 +1,44 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
+import { Archivo, Fraunces, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const body = IBM_Plex_Sans({
+  variable: "--font-body",
   subsets: ["latin"],
+  weight: ["400", "500", "600"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const mono = IBM_Plex_Mono({
+  variable: "--font-mono-face",
   subsets: ["latin"],
+  weight: ["400", "500"],
 });
 
-const display = Bricolage_Grotesque({
-  variable: "--font-display",
+const serif = Fraunces({
+  variable: "--font-serif",
+  subsets: ["latin"],
+  axes: ["SOFT", "opsz"],
+});
+
+// Bold grotesk used only inside the trading cards.
+const cardFace = Archivo({
+  variable: "--font-card",
   subsets: ["latin"],
   weight: ["600", "700", "800"],
 });
 
 export const metadata: Metadata = {
-  title: "Vatsal Gupta · Full-Stack & Mobile Developer",
+  title: "Vatsal Gupta",
   description:
-    "Portfolio of Vatsal Gupta: CS at Michigan State, building AI-powered enterprise platforms and accessible mobile apps.",
+    "Vatsal Gupta studies computer science at Michigan State and builds web, mobile and backend software.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${display.variable} h-full antialiased`}>
+    <html
+      lang="en"
+      className={`${body.variable} ${mono.variable} ${serif.variable} ${cardFace.variable} h-full antialiased`}
+    >
       <body className="min-h-full flex flex-col font-sans">{children}</body>
     </html>
   );

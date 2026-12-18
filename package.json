@@ -23,7 +23,7 @@
   "devDependencies": {
     "@playwright/test": "1.66",
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^22.20.8",
+    "@types/node": "^26.6.12",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "0.187.0",

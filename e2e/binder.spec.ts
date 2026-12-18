@@ -1,5 +1,6 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
-import { experience, projects } from "../src/data/resume";
+import { experience, profile, projects } from "../src/data/resume";
+import { buildSpreads, pagesInOrder } from "../src/binder/layout";
 import { canUse3D } from "../src/binder/capability";
 
 /** Every experience and project card, by the accessible name its button gets. */
@@ -552,6 +553,112 @@ test("reduced motion inspects and flips cards", async ({ page }) => {
   await cardExpect(status).toHaveText(`Inspecting ${next.role}`);
   await page.keyboard.press("Escape");
   await cardExpect(status).toHaveText(/^(Experience|Projects), page \d+ of \d+$/);
+  await expectStill3D(page);
+  console_.check();
+});
+
+/* ---------- Text pages and their links (Task 7) ---------- */
+
+/** The printed links on the open pages, mirrored as real links. */
+const pageLinksNav = (page: Page) => page.getByRole("navigation", { name: "Links on this page" });
+
+/** Pages in single (phone) mode, from the same layout the binder uses. */
+const SINGLE_PAGES = pagesInOrder(buildSpreads(experience, projects)).length;
+
+async function expectResumeLinks(page: Page, names: { email: RegExp; github: RegExp; linkedin: RegExp }) {
+  const nav = pageLinksNav(page);
+  const expected: [RegExp, string][] = [
+    [names.email, `mailto:${profile.email}`],
+    [names.github, profile.github],
+    [names.linkedin, profile.linkedin],
+  ];
+  await expect(nav.getByRole("link")).toHaveCount(expected.length);
+  for (const [name, href] of expected) {
+    const link = nav.getByRole("link", { name });
+    await expect(link).toHaveAttribute("href", href);
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  }
+}
+
+test("the About and Contact pages mirror their printed links as real, focusable links", async ({ page }) => {
+  const console_ = watchConsole(page);
+  // Pages land at once (no multi-page flip to sit through at SwiftShader's frame rate).
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await pauseSlowWatch(page);
+  await open3D(page);
+  const status = page.locator("[data-binder-status]");
+  await page.getByRole("button", { name: "Open binder" }).click();
+  await expect(status).toHaveText(/^About, page 1 of \d+$/);
+  await expectResumeLinks(page, { email: /^Email$/, github: /^GitHub$/, linkedin: /^LinkedIn$/ });
+
+  // Keyboard: the mirror shows where the printed link is, inside the viewport.
+  const github = pageLinksNav(page).getByRole("link", { name: "GitHub" });
+  await cardExpect(github).toBeVisible();
+  await github.focus();
+  await expect(github).toBeFocused();
+  const box = (await github.boundingBox())!;
+  const viewport = page.viewportSize()!;
+  expect(box.width).toBeGreaterThan(10);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+  expect(await github.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe("none");
+
+  await pressTab(page, "Contact");
+  await expect(status).toHaveText(/^Contact, page \d+ of \d+$/);
+  await expectResumeLinks(page, { email: /^Email /, github: /^GitHub /, linkedin: /^LinkedIn / });
+
+  // The owner keeps the phone number private.
+  await expect(page.locator('a[href^="tel:"]')).toHaveCount(0);
+  await expectStill3D(page);
+  console_.check();
+});
+
+test(`a 375 × 812 phone reads "About, page 1 of ${SINGLE_PAGES}" and turns to Skills`, async ({ page }) => {
+  const console_ = watchConsole(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await pauseSlowWatch(page);
+  await open3D(page);
+  const status = page.locator("[data-binder-status]");
+  await page.getByRole("button", { name: "Open binder" }).click();
+  await expect(status).toHaveText(`About, page 1 of ${SINGLE_PAGES}`);
+  await expect(pageLinksNav(page).getByRole("link")).toHaveCount(3);
+  await page.keyboard.press("ArrowRight");
+  await expect(status).toHaveText(`About, page 2 of ${SINGLE_PAGES}`);
+  // Skills prints no links.
+  await expect(pageLinksNav(page).getByRole("link")).toHaveCount(0);
+  await expectStill3D(page);
+  console_.check();
+});
+
+test("tapping a printed link opens it in a new tab without turning the page", async ({ page, context }) => {
+  test.setTimeout(CARD_TEST_TIMEOUT);
+  const console_ = watchConsole(page);
+  await context.route(/^https:\/\/(www\.)?(github|linkedin)\.com\//, (route) =>
+    route.fulfill({ contentType: "text/plain", body: "stub" }),
+  );
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await pauseSlowWatch(page);
+  await open3D(page);
+  const status = page.locator("[data-binder-status]");
+  await page.getByRole("button", { name: "Open binder" }).click();
+  await expect(status).toHaveText(`About, page 1 of ${SINGLE_PAGES}`);
+
+  // The mirror sits over the printed link; the click itself goes to the canvas.
+  const link = pageLinksNav(page).getByRole("link", { name: "LinkedIn" });
+  await cardExpect(link).toBeVisible();
+  await drawn(page);
+  const box = (await link.boundingBox())!;
+  const popup = context.waitForEvent("page");
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  const opened = await popup;
+  await cardExpect.poll(() => opened.url()).toBe(profile.linkedin);
+  // Opened with noopener: the new tab can't reach back to the binder.
+  expect(await opened.evaluate(() => window.opener)).toBeNull();
+  await opened.close();
+  await drawn(page);
+  await expect(status).toHaveText(`About, page 1 of ${SINGLE_PAGES}`);
   await expectStill3D(page);
   console_.check();
 });

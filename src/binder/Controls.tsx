@@ -6,6 +6,7 @@ import { FocusLayer } from "./cards/FocusLayer";
 import { CardDetails, InspectorControls } from "./cards/Inspector";
 import { pagesInOrder } from "./layout";
 import { statusText } from "./pageTurn";
+import { LinkMirrors } from "./pages/LinkMirrors";
 import { TabButtons } from "./Tabs";
 import { useBinder } from "./useBinder";
 
@@ -49,6 +50,7 @@ export function Controls() {
     <>
       <TabButtons />
       <FocusLayer />
+      <LinkMirrors />
       <div className="binder-controls">
         {inspecting && <InspectorControls />}
         {!state.open && (

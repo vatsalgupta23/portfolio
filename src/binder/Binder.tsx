@@ -16,6 +16,7 @@ import { useBinder } from "./useBinder";
 import { isShown } from "./cards/CardMesh";
 import { useCards } from "./cards/cardsContext";
 import { SleevePage } from "./cards/SleevePage";
+import { PageLinks } from "./pages/LinkHotspot";
 
 /** Padded covers (Poster.tsx paints the same green). */
 const COVER = { width: 2.14, depth: 2.98, thickness: 0.07, color: "#2f4a3c", spine: "#1f3329", ink: "#e9dcc2" };
@@ -126,11 +127,15 @@ type Drag = {
   t: number;
 };
 
-/** True when the press's nearest hit is a card lying on the page (not bare paper). */
+/**
+ * True when the press's nearest hit is a card or a printed link lying on the
+ * page (not bare paper): a click there is theirs, only a drag turns the page.
+ */
 function pressedCard(e: ThreeEvent<PointerEvent>): boolean {
   for (const hit of e.intersections) {
     if (hit.distance >= e.distance) return false;
-    if (hit.object.userData.cardId !== undefined && isShown(hit.object)) return true;
+    const { cardId, linkId } = hit.object.userData;
+    if ((cardId !== undefined || linkId !== undefined) && isShown(hit.object)) return true;
   }
   return false;
 }
@@ -411,6 +416,9 @@ export function Binder({
       {/* Cards in sleeves on the pages at rest (hidden while a page turns or the cover moves). */}
       <SleevePage content={rest.left} side="left" y={PIVOT} shown={cardsShown} reducedMotion={reducedMotion} />
       <SleevePage content={rest.right} side="right" y={PIVOT} shown={cardsShown} reducedMotion={reducedMotion} />
+      {/* Printed links on the text pages at rest (above the hit areas, like the cards). */}
+      <PageLinks content={rest.left} side="left" y={PIVOT} shown={cardsShown} reducedMotion={reducedMotion} />
+      <PageLinks content={rest.right} side="right" y={PIVOT} shown={cardsShown} reducedMotion={reducedMotion} />
 
       {/* Invisible hit areas for pressing and dragging pages (below the cards). */}
       <mesh position={[PAGE.width / 2, PIVOT + 0.01, 0]} rotation-x={-Math.PI / 2} 

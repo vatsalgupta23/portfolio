@@ -3,27 +3,30 @@ import type { PageContent } from "./layout";
 import { SECTION_LABEL } from "./pageTurn";
 import { waitForFonts } from "./cards/fonts";
 import { PAGE_TEX, SLEEVE_PX, slotPx, SLOT_COUNT } from "./cards/geometry";
+import { cssFont, PALETTE } from "./paper";
+import { drawTextPage, isTextPage, textPageFonts } from "./pages/textPages";
 
-/** The site's paper-and-ink palette (globals.css tokens). */
-export const PALETTE = {
-  paper: "#f8f5ee",
-  paper2: "#e8e1d3",
-  line: "rgba(33, 28, 20, 0.16)",
-  ink: "#1d1a15",
-  muted: "#6a6253",
-  accent: "#b3341f",
-  accent2: "#24456f",
-} as const;
+export { cssFont, PALETTE } from "./paper";
 
-/** CSS font stack behind one of next/font's variables (falls back to a generic family). */
-export function cssFont(variable: string, generic: string): string {
-  if (typeof document === "undefined") return generic;
-  const family = getComputedStyle(document.documentElement).getPropertyValue(variable).trim();
-  return family ? `${family}, ${generic}` : generic;
+/**
+ * Resolves when the page fonts are ready, or after `ms` (fonts may never
+ * arrive). Asks for the text pages' faces first, so a face nothing else on
+ * the page uses yet is loaded too (document.fonts.ready waits for it).
+ */
+/** True when every face the page art uses has already loaded (a redraw would change nothing). */
+function fontsLoaded(): boolean {
+  const set = typeof document === "undefined" ? undefined : document.fonts;
+  if (!set || set.status !== "loaded") return false;
+  try {
+    return textPageFonts().every((font) => set.check(font));
+  } catch {
+    return false;
+  }
 }
 
-/** Resolves when the page fonts are ready, or after `ms` (fonts may never arrive). */
 export function fontsReady(ms = 3000): Promise<void> {
+  const set = typeof document === "undefined" ? undefined : document.fonts;
+  if (set) for (const font of textPageFonts()) set.load(font).catch(() => {});
   return waitForFonts(ms).then(() => undefined);
 }
 
@@ -46,9 +49,9 @@ function title(content: PageContent): { heading: string; sub: string } {
     case "about":
       return { heading: SECTION_LABEL.about, sub: "Who I am" };
     case "skills":
-      return { heading: "Skills", sub: "About" };
+      return { heading: "Skills", sub: "Checklist" };
     case "education":
-      return { heading: "Education", sub: "Contact" };
+      return { heading: "Education", sub: "School · Activities" };
     case "contact":
       return { heading: SECTION_LABEL.contact, sub: "Email · GitHub · LinkedIn" };
     case "sleeves":
@@ -59,19 +62,41 @@ function title(content: PageContent): { heading: string; sub: string } {
   }
 }
 
+/**
+ * Text pages are printed at the screen's pixel ratio (1 or 2) so their small
+ * type stays crisp on high-density screens. On a 1x screen a page never
+ * covers more than ~512 px, and the bigger canvas would only cost upload
+ * time (seconds on slow devices). Drawn in the same 512-wide coordinates.
+ */
+function scaleFor(content: PageContent | null): number {
+  if (!isTextPage(content) || typeof window === "undefined") return 1;
+  return Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)));
+}
+
+function makeCanvas(content: PageContent | null): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = TEX_W * scaleFor(content);
+  canvas.height = TEX_H * scaleFor(content);
+  return canvas;
+}
+
 function draw(canvas: HTMLCanvasElement, content: PageContent | null, cardArt?: CardArt) {
   const g = canvas.getContext("2d");
   if (!g) return;
+  const scale = canvas.width / TEX_W;
+  g.setTransform(scale, 0, 0, scale, 0, 0);
   g.fillStyle = PALETTE.paper;
   g.fillRect(0, 0, TEX_W, TEX_H);
-  // Faint ruled lines.
-  g.strokeStyle = PALETTE.line;
-  g.lineWidth = 1;
-  for (let y = 150; y < TEX_H - 30; y += 28) {
-    g.beginPath();
-    g.moveTo(40, y + 0.5);
-    g.lineTo(TEX_W - 28, y + 0.5);
-    g.stroke();
+  if (!isTextPage(content)) {
+    // Faint ruled lines.
+    g.strokeStyle = PALETTE.line;
+    g.lineWidth = 1;
+    for (let y = 150; y < TEX_H - 30; y += 28) {
+      g.beginPath();
+      g.moveTo(40, y + 0.5);
+      g.lineTo(TEX_W - 28, y + 0.5);
+      g.stroke();
+    }
   }
   if (!content) return;
 
@@ -85,6 +110,8 @@ function draw(canvas: HTMLCanvasElement, content: PageContent | null, cardArt?: 
   g.fillStyle = PALETTE.muted;
   g.font = `500 18px ${cssFont("--font-mono-face", "monospace")}`;
   g.fillText(sub.toUpperCase(), 116, 116);
+
+  if (isTextPage(content)) drawTextPage(g, content);
 
   if (content.kind === "sleeves") {
     // 2 × 2 sleeves (src/binder/cards/geometry.ts), each with its card's art
@@ -129,14 +156,14 @@ export function placeholderPage(content: PageContent | null): Texture {
   const k = key(content);
   const hit = cache.get(k);
   if (hit) return hit;
-  const canvas = document.createElement("canvas");
-  canvas.width = TEX_W;
-  canvas.height = TEX_H;
+  const canvas = makeCanvas(content);
   draw(canvas, content);
   const tex = new CanvasTexture(canvas);
   tex.colorSpace = SRGBColorSpace;
   tex.anisotropy = 4;
   cache.set(k, tex);
+  // Drawn in the final fonts already: no second draw (and upload) to come.
+  if (fontsLoaded()) return tex;
   void fontsReady().then(() => {
     if (cache.get(k) !== tex) return;
     draw(canvas, content);
@@ -167,9 +194,7 @@ export function createPageArt(cardArt: CardArt) {
     const k = key(content);
     const hit = entries.get(k);
     if (hit) return hit.texture;
-    const canvas = document.createElement("canvas");
-    canvas.width = TEX_W;
-    canvas.height = TEX_H;
+    const canvas = makeCanvas(content);
     draw(canvas, content, cardArt);
     const texture = new CanvasTexture(canvas);
     texture.colorSpace = SRGBColorSpace;

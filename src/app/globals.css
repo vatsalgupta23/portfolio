@@ -753,6 +753,37 @@ html[data-view="3d"] .binder-stage canvas {
   outline: none;
 }
 
+/* Mirrors of the links printed on the open pages (src/binder/pages/LinkMirrors.tsx):
+   kept over the printed link every frame, transparent to the pointer (the 3D
+   hotspot takes clicks), and drawn only as a focus outline. */
+.binder-links {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.binder-links a {
+  /* Shown by LinkSync once its page lies open. */
+  visibility: hidden;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  border-radius: 0.35rem;
+  color: transparent;
+  font-size: 1px;
+  white-space: nowrap;
+  pointer-events: none;
+  outline: none;
+}
+.binder-links a:focus {
+  outline: 3px solid #f3d36b;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px rgba(29, 26, 21, 0.35);
+}
+
 /* Inspected card: its controls sit above the page arrows. */
 .binder-inspect {
   display: flex;

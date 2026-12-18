@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, PerformanceMonitor } from "@react-three/drei";
 import { Vector3 } from "three";
@@ -9,9 +9,11 @@ import { CardsProvider, useCardStore, type CardStore } from "./cards/cardsContex
 import { FocusSync } from "./cards/FocusLayer";
 import { InspectedCard } from "./cards/Inspector";
 import { SlowWatch } from "./SlowWatch";
+import { LinkSync } from "./pages/LinkMirrors";
+import { CAMERA, cameraFor } from "./camera";
+import { useBinder } from "./useBinder";
 
-/** Camera framing shared with the poster (src/binder/Poster.tsx). */
-export const CAMERA = { position: [0, 6.2, 5.4] as const, fov: 32, target: [0, 0, 0.15] as const };
+export { CAMERA } from "./camera";
 
 /** Desk colours; Poster.tsx paints the same ones so the swap is seamless. */
 export const DESK = { top: "#8a6444", far: "#3b2a1e" };
@@ -31,22 +33,30 @@ function usePrefersReducedMotion() {
   return reduced;
 }
 
-/** Idle "breathing" and pointer parallax around the base framing; still under reduced motion. */
+/**
+ * Frames the binder (the desktop framing, or one page across a phone's width
+ * in single mode) with idle "breathing" and pointer parallax around it; still
+ * under reduced motion.
+ */
 function CameraRig({ still }: { still: boolean }) {
   const camera = useThree((s) => s.camera);
-  const base = useRef(new Vector3(...CAMERA.position));
+  const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height));
+  const { state } = useBinder();
+  const framing = useMemo(() => cameraFor(state.mode, aspect), [state.mode, aspect]);
   const target = useRef(new Vector3(...CAMERA.target));
   const goal = useRef(new Vector3());
 
   useFrame(({ clock, pointer }, delta) => {
     const t = clock.elapsedTime;
-    goal.current.copy(base.current);
+    goal.current.copy(framing.position);
     if (!still) {
       goal.current.x += Math.sin(t * 0.35) * 0.05 + pointer.x * 0.35;
       goal.current.y += Math.sin(t * 0.5) * 0.04 + pointer.y * 0.15;
       goal.current.z += Math.cos(t * 0.3) * 0.03;
     }
-    camera.position.lerp(goal.current, still ? 1 : Math.min(1, delta * 2.5));
+    const k = still ? 1 : Math.min(1, delta * 2.5);
+    camera.position.lerp(goal.current, k);
+    target.current.lerp(framing.target, k);
     camera.lookAt(target.current);
   });
   return null;
@@ -160,6 +170,7 @@ export default function Scene({
         {/* After the camera rig: these follow the camera as it moves this frame. */}
         <InspectedCard reducedMotion={reducedMotion} />
         <FocusSync />
+        <LinkSync />
       </CardsProvider>
       <FirstFrame onFirstFrame={onFirstFrame} />
     </Canvas>

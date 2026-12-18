@@ -6,6 +6,7 @@ import { CardStoreProvider } from "./cards/cardsContext";
 import { buildSpreads } from "./layout";
 import { Controls } from "./Controls";
 import Scene from "./Scene";
+import { LinkStoreProvider } from "./pages/linkStore";
 import { BinderProvider } from "./useBinder";
 
 /**
@@ -32,11 +33,13 @@ export default function BinderApp({
   return (
     <BinderProvider spreads={spreads}>
       <CardStoreProvider>
-        <div className="binder-stage">
-          <Scene onFirstFrame={onFirstFrame} onContextLost={onFallback} onTooSlow={onFallback} />
-        </div>
-        {/* Outside the stage so they stack above the poster as well. */}
-        <Controls />
+        <LinkStoreProvider>
+          <div className="binder-stage">
+            <Scene onFirstFrame={onFirstFrame} onContextLost={onFallback} onTooSlow={onFallback} />
+          </div>
+          {/* Outside the stage so they stack above the poster as well. */}
+          <Controls />
+        </LinkStoreProvider>
       </CardStoreProvider>
     </BinderProvider>
   );

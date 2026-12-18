@@ -1,5 +1,5 @@
 import { CardCollection } from "@/components/CardCollection";
-import { activities, experience, profile, projects, skills } from "@/data/resume";
+import { activities, experience, intro, profile, projects, skills } from "@/data/resume";
 
 const NAV = [
   { href: "#experience", label: "Experience" },
@@ -65,16 +65,8 @@ export function ClassicSite({ enhance = false }: { enhance?: boolean }) {
             <h1 className="font-serif text-5xl leading-[1.02] font-semibold tracking-tight sm:text-6xl">
               Vatsal Gupta
             </h1>
-            <p className="mt-6 text-lg leading-relaxed">
-              I study computer science at Michigan State University. This year I interned at Delta Dental of
-              Michigan, working on an Angular and Java/Quarkus platform that pulls structured data out of uploaded
-              documents.
-            </p>
-            <p className="mt-4 leading-relaxed text-muted">
-              I also lead development of the MSU Museum&apos;s accessibility app. It recognizes exhibits over NFC and
-              RFID and plays audio for visitors with visual impairments, and you can download it from the App Store
-              and Google Play.
-            </p>
+            <p className="mt-6 text-lg leading-relaxed">{intro[0]}</p>
+            <p className="mt-4 leading-relaxed text-muted">{intro[1]}</p>
             <p className="mt-8 flex flex-wrap gap-x-6 gap-y-2 font-mono text-sm">
               <a className="ink-link" href={`mailto:${profile.email}`}>
                 {profile.email}

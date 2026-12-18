@@ -57,3 +57,23 @@ export function sectionStart(spreads: Spread[], section: Section): number {
 export function pagesInOrder(spreads: Spread[]): PageContent[] {
   return spreads.flatMap((s) => [s.left, s.right]).filter((p): p is PageContent => p !== null);
 }
+
+const SECTIONS: Section[] = ["about", "experience", "projects", "contact"];
+
+/**
+ * Sections that have at least one page, in tab order. A section with no
+ * cards gets no tab: `sectionStart` would send it to the cover.
+ */
+export function sectionsWithPages(spreads: Spread[]): Section[] {
+  const pages = pagesInOrder(spreads);
+  return SECTIONS.filter((section) => {
+    switch (section) {
+      case "about":
+        return pages.some((p) => p.kind === "about");
+      case "contact":
+        return pages.some((p) => p.kind === "contact" || p.kind === "education");
+      default:
+        return pages.some((p) => p.kind === "sleeves" && p.section === section);
+    }
+  });
+}

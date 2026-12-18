@@ -509,8 +509,121 @@ html[data-view="3d"] .binder-bar {
   text-decoration-color: currentColor;
 }
 
+/* Binder controls over the canvas (only rendered in the 3D view). */
+.binder-tabs,
+.binder-controls {
+  position: fixed;
+  z-index: 2;
+  font-family: var(--font-mono-face), monospace;
+  font-size: 0.85rem;
+}
+.binder-tabs {
+  top: 50%;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  transform: translateY(-50%);
+}
+.binder-tabs button {
+  min-width: 7.5rem;
+  padding: 0.5rem 0.9rem 0.5rem 0.8rem;
+  border-radius: 0.4rem 0 0 0.4rem;
+  border-left: 0.35rem solid var(--tab, var(--accent));
+  background: var(--surface);
+  color: var(--foreground);
+  text-align: left;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s, background-color 0.15s;
+}
+.binder-tabs button[aria-current="true"] {
+  background: var(--tab, var(--accent));
+  color: var(--surface);
+  transform: translateX(-0.35rem);
+}
+.binder-controls {
+  bottom: 1.1rem;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+  transform: translateX(-50%);
+}
+.binder-open {
+  padding: 0.6rem 1.6rem;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--foreground);
+  font-family: var(--font-serif), serif;
+  font-size: 1.05rem;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.binder-arrows {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: #f3ead8;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+.binder-arrows p {
+  min-width: 13rem;
+  text-align: center;
+}
+.binder-arrows button {
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 999px;
+  background: rgba(248, 245, 238, 0.14);
+  border: 1px solid rgba(243, 234, 216, 0.45);
+  color: #f3ead8;
+  font-size: 1.1rem;
+}
+.binder-arrows button:hover,
+.binder-open:hover {
+  filter: brightness(1.08);
+}
+.binder-tabs button:focus-visible,
+.binder-controls button:focus-visible,
+.binder-bar a:focus-visible {
+  outline: 3px solid #f3d36b;
+  outline-offset: 2px;
+}
+@media (max-width: 767px) and (orientation: portrait) {
+  /* Phones: tabs become a bottom bar above the arrows. */
+  .binder-tabs {
+    top: auto;
+    bottom: 4.4rem;
+    left: 0;
+    right: 0;
+    flex-direction: row;
+    justify-content: center;
+    transform: none;
+  }
+  .binder-tabs button {
+    min-width: 0;
+    padding: 0.45rem 0.6rem;
+    border-radius: 0.4rem 0.4rem 0 0;
+    border-left: 0;
+    border-top: 0.3rem solid var(--tab, var(--accent));
+  }
+  .binder-tabs button[aria-current="true"] {
+    transform: translateY(-0.25rem);
+  }
+  body:has(.binder-open) .binder-tabs {
+    bottom: 7.6rem;
+  }
+  .binder-arrows p {
+    min-width: 10rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .binder-poster {
     transition-duration: 0.2s;
+  }
+  .binder-tabs button {
+    transition: none;
   }
 }

@@ -167,3 +167,119 @@ test("client navigation to / enters the 3D view", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("data-view", "3d");
   await expect(page.locator("canvas")).toHaveCount(1, { timeout: 10_000 });
 });
+
+/** Waits until the scene has drawn and the binder's HTML controls are up. */
+async function open3D(page: Page) {
+  await page.goto("/");
+  await skipUnless3D(page);
+  await expect(page.locator("html")).toHaveAttribute("data-view", "3d");
+  await expect(page.locator("[data-poster]")).toHaveAttribute("data-hidden", "true", { timeout: 15_000 });
+}
+
+test("binder controls open, turn and jump between sections", async ({ page }) => {
+  const messages: string[] = [];
+  page.on("console", (m) => messages.push(m.text()));
+  page.on("pageerror", (e) => messages.push(e.message));
+
+  await open3D(page);
+  const status = page.locator("[data-binder-status]");
+  await expect(status).toHaveAttribute("aria-live", "polite");
+
+  await page.getByRole("button", { name: "Open binder" }).click();
+  await expect(status).toHaveText(/^About, page 1 of \d+$/);
+
+  await page.keyboard.press("ArrowRight");
+  await expect(status).toHaveText(/^Experience, page 2 of \d+$/);
+
+  const sections = page.getByRole("navigation", { name: "Binder sections" });
+  await sections.getByRole("button", { name: "Projects" }).click();
+  await expect(status).toHaveText(/^Projects, page \d+ of \d+$/);
+
+  await sections.getByRole("button", { name: "About" }).click();
+  await expect(status).toHaveText(/^About, page 1 of \d+$/);
+  await page.keyboard.press("ArrowLeft");
+  await expect(status).toHaveText(/^About, page 1 of \d+$/);
+
+  // The on-screen arrows do the same as the keys.
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(status).toHaveText(/^Experience, page 2 of \d+$/);
+  await page.getByRole("button", { name: "Previous page" }).click();
+  await expect(status).toHaveText(/^About, page 1 of \d+$/);
+
+  // Still in the 3D view, and nothing tripped the CSP.
+  await expect(page.locator("html")).toHaveAttribute("data-view", "3d");
+  expect(messages.filter((m) => /Content[- ]Security[- ]Policy/i.test(m))).toEqual([]);
+});
+
+test("binder tabs only exist for sections with pages", async ({ page }) => {
+  await open3D(page);
+  const sections = page.getByRole("navigation", { name: "Binder sections" });
+  const names = await sections.getByRole("button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+  const expected = ["About"];
+  if (experience.length) expected.push("Experience");
+  if (projects.length) expected.push("Projects");
+  expected.push("Contact");
+  expect(names).toEqual(expected);
+});
+
+test("keyboard focus only lands on visible elements in the 3D view", async ({ page }) => {
+  await open3D(page);
+  const viewport = page.viewportSize()!;
+  const seen = new Set<string>();
+  for (let i = 0; i < 18; i++) {
+    await page.keyboard.press("Tab");
+    const focused = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body) return null;
+      const r = el.getBoundingClientRect();
+      return {
+        id: `${el.tagName} ${el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 40)}`,
+        x: r.x,
+        y: r.y,
+        w: r.width,
+        h: r.height,
+      };
+    });
+    if (!focused) continue; // wrapped past the end of the document
+    seen.add(focused.id);
+    expect(focused.w, focused.id).toBeGreaterThan(1);
+    expect(focused.h, focused.id).toBeGreaterThan(1);
+    expect(focused.x, focused.id).toBeGreaterThanOrEqual(0);
+    expect(focused.y, focused.id).toBeGreaterThanOrEqual(0);
+    expect(focused.x + focused.w, focused.id).toBeLessThanOrEqual(viewport.width);
+    expect(focused.y + focused.h, focused.id).toBeLessThanOrEqual(viewport.height);
+  }
+  expect([...seen]).toContain("BUTTON Open binder");
+  expect([...seen]).toContain("A Email");
+
+  // Falling back restores the 2D site's own tab order.
+  await page.evaluate(() => {
+    document.querySelector("canvas")!.getContext("webgl2")!.getExtension("WEBGL_lose_context")!.loseContext();
+  });
+  await expect(page.locator("html")).not.toHaveAttribute("data-view", /.*/);
+  await expect(page.locator("[data-classic] [tabindex='-1']")).toHaveCount(0);
+});
+
+test("reduced motion still turns pages", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open3D(page);
+  const status = page.locator("[data-binder-status]");
+  await page.getByRole("button", { name: "Open binder" }).click();
+  await expect(status).toHaveText(/^About, page 1 of \d+$/);
+  await page.keyboard.press("ArrowRight");
+  await expect(status).toHaveText(/^Experience, page 2 of \d+$/);
+});
+
+test("a portrait phone shows one page at a time", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open3D(page);
+  const status = page.locator("[data-binder-status]");
+  await page.getByRole("button", { name: "Open binder" }).click();
+  await expect(status).toHaveText(/^About, page 1 of \d+$/);
+  const total = Number((await status.textContent())!.match(/of (\d+)/)![1]);
+  await page.getByRole("button", { name: "Next page" }).click();
+  // Single-page mode: the second page is Skills, still the About section.
+  await expect(status).toHaveText(`About, page 2 of ${total}`);
+  await page.getByRole("navigation", { name: "Binder sections" }).getByRole("button", { name: "Projects" }).click();
+  await expect(status).toHaveText(/^Projects, page \d+ of \d+$/);
+});

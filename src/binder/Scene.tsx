@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, PerformanceMonitor } from "@react-three/drei";
 import { Vector3 } from "three";
-import type { Spread } from "./layout";
+import { Binder } from "./Binder";
+import { SlowWatch } from "./SlowWatch";
 
 /** Camera framing shared with the poster (src/binder/Poster.tsx). */
 export const CAMERA = { position: [0, 6.2, 5.4] as const, fov: 32, target: [0, 0, 0.15] as const };
@@ -61,17 +62,19 @@ function FirstFrame({ onFirstFrame }: { onFirstFrame: () => void }) {
 }
 
 export default function Scene({
-  spreads,
   onFirstFrame,
   onContextLost,
+  onTooSlow,
 }: {
-  spreads: Spread[];
   onFirstFrame: () => void;
   onContextLost: () => void;
+  /** Still too slow after dropping DPR and shadows: show the 2D site. */
+  onTooSlow: () => void;
 }) {
   const reducedMotion = usePrefersReducedMotion();
   const [dpr, setDpr] = useState<number | [number, number]>([1, 2]);
   const [shadows, setShadows] = useState(true);
+  const [degraded, setDegraded] = useState(false);
   const canvasEl = useRef<HTMLCanvasElement | null>(null);
 
   // Detach before <Canvas> unmounts: R3F forces a context loss on unmount,
@@ -101,8 +104,11 @@ export default function Scene({
         onDecline={() => {
           setDpr(1);
           setShadows(false);
+          setDegraded(true);
         }}
       />
+      {/* Still under the bound once degraded: the 2D site takes over. */}
+      {degraded && <SlowWatch minFps={1000 / SLOW_FRAME_MS} onSlow={onTooSlow} />}
       <color attach="background" args={[DESK.far]} />
       <fog attach="fog" args={[DESK.far, 9, 22]} />
 
@@ -127,8 +133,7 @@ export default function Scene({
       </mesh>
       {shadows && <ContactShadows position={[0, 0.005, 0]} scale={8} blur={2.4} far={2} opacity={0.55} />}
 
-      {/* The binder (Task 4) goes here. */}
-      <group name="binder" userData={{ spreads: spreads.length }} />
+      <Binder reducedMotion={reducedMotion} />
 
       <CameraRig still={reducedMotion} />
       <FirstFrame onFirstFrame={onFirstFrame} />

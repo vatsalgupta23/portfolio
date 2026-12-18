@@ -3,7 +3,9 @@
 import { useCallback, useMemo } from "react";
 import { experience, projects } from "@/data/resume";
 import { buildSpreads } from "./layout";
+import { Controls } from "./Controls";
 import Scene from "./Scene";
+import { BinderProvider } from "./useBinder";
 
 /**
  * The 3D view. Loaded lazily (see BinderMount) so three.js never ships with
@@ -27,8 +29,12 @@ export default function BinderApp({
   }, [notifyFirstFrame]);
 
   return (
-    <div className="binder-stage">
-      <Scene spreads={spreads} onFirstFrame={onFirstFrame} onContextLost={onFallback} />
-    </div>
+    <BinderProvider spreads={spreads}>
+      <div className="binder-stage">
+        <Scene onFirstFrame={onFirstFrame} onContextLost={onFallback} onTooSlow={onFallback} />
+      </div>
+      {/* Outside the stage so they stack above the poster as well. */}
+      <Controls />
+    </BinderProvider>
   );
 }

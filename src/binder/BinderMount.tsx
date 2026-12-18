@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { Component, useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { canUse3D, probeEnv } from "./capability";
+import { removeFromTabOrder } from "./tabOrder";
 
 /**
  * Loads <BinderApp/> (three.js and the scene: one lazy chunk) only on the
@@ -70,6 +71,13 @@ export function BinderMount() {
       delete root.dataset.view;
     };
   }, []);
+
+  // The hidden 2D layer stays readable to screen readers but must not put
+  // invisible links and buttons in the tab order (restored on fallback).
+  useEffect(() => {
+    const classic = active ? document.querySelector("[data-classic][data-enhance]") : null;
+    return classic ? removeFromTabOrder(classic) : undefined;
+  }, [active]);
 
   // The 3D view only counts once the scene has drawn a frame.
   useEffect(() => {

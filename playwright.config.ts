@@ -1,5 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const chromium = {
+  ...devices["Desktop Chrome"],
+  // Software WebGL2 so headless runs (and CI) can exercise the 3D view.
+  launchOptions: { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] },
+};
+
 export default defineConfig({
   testDir: "e2e",
   forbidOnly: !!process.env.CI,
@@ -11,16 +17,28 @@ export default defineConfig({
   // renderer) it falls back to the 2D site ~16–19 s after navigation
   // (src/binder/SlowWatch.tsx). Keep each 3D test well under ~10 s; every one
   // ends with expectStill3D() so a cut-off fails loudly.
-  reporter: process.env.CI ? "github" : "list",
+  // CI also writes the HTML report, which the workflow uploads when e2e fails.
+  reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: { baseURL: "http://localhost:3000" },
   projects: [
     {
       name: "chromium",
-      use: {
-        ...devices["Desktop Chrome"],
-        // Software WebGL2 so headless runs (and CI) can exercise the 3D view.
-        launchOptions: { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] },
-      },
+      grepInvert: /@serial/,
+      use: chromium,
+    },
+    {
+      // Timing-sensitive tests (frame-rate fallback, capture under the CSP,
+      // hung fonts): one at a time, after every other test has finished, so
+      // nothing else competes for the CPU. `workers` caps this project's
+      // concurrency; `dependencies` keeps it from overlapping "chromium"
+      // (a failure there skips these, and is reported first).
+      name: "serial",
+      grep: /@serial/,
+      dependencies: ["chromium"],
+      workers: 1,
+      fullyParallel: false,
+      timeout: 120_000,
+      use: chromium,
     },
   ],
   webServer: {

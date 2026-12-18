@@ -47,9 +47,19 @@ type Result = {
 
 function collectCsp(page: Page) {
   const messages: string[] = [];
+  const errors: string[] = [];
   page.on("console", (m) => messages.push(m.text()));
-  page.on("pageerror", (e) => messages.push(e.message));
-  return () => messages.filter((m) => /Content[- ]Security[- ]Policy/i.test(m));
+  page.on("pageerror", (e) => {
+    messages.push(e.message);
+    errors.push(e.message);
+  });
+  const csp = () => messages.filter((m) => /Content[- ]Security[- ]Policy/i.test(m));
+  /** No CSP report and no page error. */
+  csp.check = () => {
+    expect(csp()).toEqual([]);
+    expect(errors).toEqual([]);
+  };
+  return csp;
 }
 
 async function results(page: Page, timeout: number): Promise<Result[]> {
@@ -132,20 +142,21 @@ test("clamped backs show a visible marker; backs that fit do not", async ({ page
   expect(fallback).toEqual({ "e2e-long": true, "e2e-short": false });
 });
 
-test("cards rasterize under the strict CSP with modern-screenshot", async ({ page }) => {
+// @serial: capture time scales with CPU contention (see playwright.config.ts).
+test("cards rasterize under the strict CSP with modern-screenshot", { tag: "@serial" }, async ({ page }) => {
   const csp = collectCsp(page);
   await page.goto(FIXTURE);
-  const list = await results(page, 20_000);
+  const list = await results(page, 60_000);
   expect(list.length).toBe(4);
   for (const r of list) {
     expect(r, JSON.stringify(r)).toMatchObject({ source: "dom", width: 900, height: 1257, blank: false });
   }
   // The marker is real text in the captured back, not a line-clamp ellipsis.
   expect(list.find((r) => r.id === "e2e-long" && r.side === "back")?.clamped).toBe(true);
-  expect(csp()).toEqual([]);
+  csp.check();
 });
 
-test("cards still rasterize when fonts never finish loading (Review Focus 4)", async ({ page }) => {
+test("cards still rasterize when fonts never finish loading (Review Focus 4)", { tag: "@serial" }, async ({ page }) => {
   const csp = collectCsp(page);
   // Font requests hang forever: document.fonts.ready never settles.
   await page.route(/\.(woff2?|ttf|otf)(\?|$)/, () => {});
@@ -158,7 +169,7 @@ test("cards still rasterize when fonts never finish loading (Review Focus 4)", a
     expect(["dom", "fallback"]).toContain(r.source);
   }
   console.log(`rasterized with hung fonts in ${Date.now() - started} ms: ${list.map((r) => r.source).join(",")}`);
-  expect(csp()).toEqual([]);
+  csp.check();
 });
 
 test("the fixture route is a 404 when the server runs without E2E=1", async ({ request }) => {

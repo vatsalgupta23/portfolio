@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { experience, profile, projects } from "../src/data/resume";
-import { buildSpreads, pagesInOrder } from "../src/binder/layout";
+import { buildSpreads, pagesInOrder, sectionStart } from "../src/binder/layout";
+import { slotPx, SLEEVE_PX, PAGE_TEX } from "../src/binder/cards/geometry";
 import { canUse3D } from "../src/binder/capability";
 
 /** Every experience and project card, by the accessible name its button gets. */
@@ -335,24 +336,29 @@ test("opening the binder keeps keyboard focus on a binder control", async ({ pag
   await expectStill3D(page);
 });
 
-test("a device too slow for the scene even degraded falls back to the 2D site", async ({ page }) => {
-  test.setTimeout(90_000);
+// @serial: frame-rate dependent, so it runs alone (playwright.config.ts).
+test("a device too slow for the scene even degraded falls back to the 2D site", { tag: "@serial" }, async ({ page }) => {
+  test.setTimeout(120_000);
+  const console_ = watchConsole(page);
   const warnings: string[] = [];
   page.on("console", (m) => m.type() === "warning" && warnings.push(m.text()));
   await open3D(page);
   await page.getByRole("button", { name: "Next page" }).focus();
 
-  // Real slowness: throttle the CPU so the scene can't keep 24 fps.
+  // Real slowness: a moderate CPU throttle keeps the scene under 24 fps.
+  // However slow the frames get, SlowWatch counts the time (a long gap while
+  // the tab is visible is a slow frame, not a pause).
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 20 });
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 5 });
 
   // PerformanceMonitor degrades first (2.5 s windows), then SlowWatch measures 5 s.
-  await expect(page.locator("html")).not.toHaveAttribute("data-view", /.*/, { timeout: 60_000 });
+  await expect(page.locator("html")).not.toHaveAttribute("data-view", /.*/, { timeout: 90_000 });
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   expect(warnings.some((w) => /too slow/.test(w))).toBe(true);
   await expect(page.locator("canvas")).toHaveCount(0);
   await expectClassicShown(page);
   await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest("[data-classic]"))).toBe(true);
+  console_.check();
 });
 
 /**
@@ -407,6 +413,29 @@ async function drawn(page: Page) {
   await frames();
   await page.waitForTimeout(300); // reduced-motion fades are 200 ms or less
   await frames();
+}
+
+/** The spread openExperience() lands on, from the same layout the binder uses. */
+const SPREADS = buildSpreads(experience, projects);
+const EXPERIENCE_SPREAD = SPREADS[sectionStart(SPREADS, "experience")];
+
+/**
+ * A point in the outer margin of the Experience spread's right-hand page, at
+ * the height of its first card: right of the second sleeve column, so it's
+ * empty however many cards the page holds. Measured from that card's focus
+ * button (texture px → screen px by the card's on-screen width).
+ */
+async function rightPageMargin(page: Page) {
+  const right = EXPERIENCE_SPREAD.right;
+  if (right?.kind !== "sleeves" || right.cardIds.length === 0) {
+    throw new Error(`the Experience spread's right page has no cards to measure from: ${JSON.stringify(right)}`);
+  }
+  const card = [...experience, ...projects].find((c) => c.id === right.cardIds[0])!;
+  const box = (await (await landedCardButton(page, card)).boundingBox())!;
+  const scale = box.width / SLEEVE_PX.w;
+  const slot = slotPx(0);
+  const marginX = (slotPx(1).x + SLEEVE_PX.w + PAGE_TEX.width) / 2; // middle of the outer margin
+  return { x: box.x + (marginX - slot.x) * scale, y: box.y + box.height / 2 };
 }
 
 const cardButton = (page: Page, card: { role: string; org: string }) =>
@@ -505,11 +534,10 @@ test("clicking a card inspects it and the page margin still turns the page", asy
   await page.mouse.click(8, page.viewportSize()!.height / 2);
   await cardExpect(status).toHaveText(before);
 
-  // Outer margin of the right-hand page (beside its rightmost card): a click there turns the page.
+  // Outer margin of the right-hand page (beside its top sleeves): a click there turns the page.
   await drawn(page);
-  const right = projects[1] ?? projects[0];
-  const rbox = (await (await landedCardButton(page, right)).boundingBox())!;
-  await page.mouse.click(rbox.x + rbox.width + rbox.width * 0.12, rbox.y + rbox.height / 2);
+  const margin = await rightPageMargin(page);
+  await page.mouse.click(margin.x, margin.y);
   await cardExpect(status).not.toHaveText(before);
   await expectStill3D(page);
   console_.check();
@@ -522,15 +550,13 @@ test("dragging across an empty part of a sleeve page turns it", async ({ page })
   await openExperience(page);
   const status = page.locator("[data-binder-status]");
   const before = (await status.textContent())!;
-  // The right page holds the projects; below its top-right card the sleeve is empty.
-  test.skip(projects.length > 2, "needs an empty sleeve on the right-hand page");
-  const top = (await (await landedCardButton(page, projects[1] ?? projects[0])).boundingBox())!;
-  const left = (await (await landedCardButton(page, experience[0])).boundingBox())!;
-  const y = top.y + top.height * 1.6;
-  await page.mouse.move(top.x + top.width / 2, y);
+  // The right page's outer margin is empty whatever the card count (no skip).
+  const start = await rightPageMargin(page);
+  const viewport = page.viewportSize()!;
+  await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   // Drag the page edge over the spine onto the left page, then let go.
-  await page.mouse.move(left.x + left.width / 2, y, { steps: 6 });
+  await page.mouse.move(viewport.width * 0.25, start.y, { steps: 6 });
   await page.mouse.up();
   await cardExpect(status).not.toHaveText(before);
   await expectStill3D(page);
@@ -553,6 +579,92 @@ test("reduced motion inspects and flips cards", async ({ page }) => {
   await cardExpect(status).toHaveText(`Inspecting ${next.role}`);
   await page.keyboard.press("Escape");
   await cardExpect(status).toHaveText(/^(Experience|Projects), page \d+ of \d+$/);
+  await expectStill3D(page);
+  console_.check();
+});
+
+test("an inspected project's repo and live links are real links, flipped or not", async ({ page }) => {
+  test.setTimeout(CARD_TEST_TIMEOUT);
+  const console_ = watchConsole(page);
+  // Picked from the data, never hard-coded: the owner's routine adds projects.
+  const card = projects.find((p) => p.links?.repo || p.links?.live);
+  if (!card) throw new Error("no project in src/data/resume.ts has links: this test needs one");
+  const expected: [string, string][] = [];
+  if (card.links?.repo) expected.push(["Code on GitHub", card.links.repo]);
+  if (card.links?.live) expected.push(["Live site", card.links.live]);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await pauseSlowWatch(page);
+  await open3D(page);
+  const status = page.locator("[data-binder-status]");
+  await page.getByRole("button", { name: "Open binder" }).click();
+  await pressTab(page, "Projects");
+  await expect(status).toHaveText(/^Projects, page \d+ of \d+$/);
+  // Turn to the spread that holds this card.
+  const target = SPREADS.findIndex((s) =>
+    [s.left, s.right].some((p) => p?.kind === "sleeves" && p.cardIds.includes(card.id)),
+  );
+  for (let i = sectionStart(SPREADS, "projects"); i < target; i++) {
+    await page.getByRole("button", { name: "Next page" }).click();
+  }
+  await (await landedCardButton(page, card)).focus();
+  await page.keyboard.press("Enter");
+  await cardExpect(status).toHaveText(`Inspecting ${card.role}`);
+
+  const expectLinks = async (scope: ReturnType<Page["locator"]>) => {
+    await expect(scope.getByRole("link")).toHaveCount(expected.length);
+    for (const [name, href] of expected) {
+      const link = scope.getByRole("link", { name, exact: true });
+      await expect(link).toHaveAttribute("href", href);
+      await expect(link).toHaveAttribute("target", "_blank");
+      await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+      await expect(link).toBeVisible();
+    }
+  };
+  // In the inspector controls, without flipping.
+  await expectLinks(page.getByRole("group", { name: "Inspected card" }));
+  // And in the flipped card's details panel.
+  await page.getByRole("button", { name: "Flip card" }).click();
+  await expectLinks(page.getByRole("region", { name: `${card.role} details` }));
+  await expectStill3D(page);
+  console_.check();
+});
+
+test("turning the page from a focused card or printed link keeps focus on a binder control", async ({ page }) => {
+  test.setTimeout(CARD_TEST_TIMEOUT);
+  const console_ = watchConsole(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await pauseSlowWatch(page);
+  const focusedControl = () =>
+    page.evaluate(() => {
+      const el = document.activeElement;
+      return {
+        body: !el || el === document.body,
+        control: !!el?.closest(".binder-controls"),
+        label: el?.getAttribute("aria-label") ?? null,
+      };
+    });
+
+  // A card's focus button: its page turns away under it.
+  await openExperience(page);
+  const status = page.locator("[data-binder-status]");
+  const before = (await status.textContent())!;
+  const button = await landedCardButton(page, experience[0]);
+  await button.focus();
+  await cardExpect(button).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await cardExpect(status).not.toHaveText(before);
+  expect(await focusedControl()).toEqual({ body: false, control: true, label: "Next page" });
+
+  // A printed link's mirror on the Contact page, turning backwards.
+  await pressTab(page, "Contact");
+  await expect(status).toHaveText(/^Contact, page \d+ of \d+$/);
+  const email = pageLinksNav(page).getByRole("link", { name: /^Email / });
+  await cardExpect(email).toBeVisible();
+  await email.focus();
+  await page.keyboard.press("ArrowLeft");
+  await cardExpect(status).not.toHaveText(/^Contact/);
+  expect(await focusedControl()).toEqual({ body: false, control: true, label: "Previous page" });
   await expectStill3D(page);
   console_.check();
 });

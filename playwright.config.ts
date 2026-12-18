@@ -12,11 +12,11 @@ export default defineConfig({
   // SwiftShader renders WebGL on the CPU with every core; more than two
   // parallel 3D pages starve the Next server and page loads time out.
   workers: 2,
-  // Time budget for tests that need the 3D view: SwiftShader draws the scene
-  // at ~2–6 fps, below the binder's 24 fps floor, so (like any software
-  // renderer) it falls back to the 2D site ~16–19 s after navigation
-  // (src/binder/SlowWatch.tsx). Keep each 3D test well under ~10 s; every one
-  // ends with expectStill3D() so a cut-off fails loudly.
+  // SwiftShader draws the scene at ~2–6 fps, below the binder's 24 fps floor,
+  // so (like any software renderer) it falls back to the 2D site ~20–25 s
+  // after navigation (src/binder/SlowWatch.tsx). 3D tests pause that watch
+  // (pauseSlowWatch in e2e/binder.spec.ts) unless they are about it; those
+  // run in the "serial" project. Every 3D test ends with expectStill3D().
   // CI also writes the HTML report, which the workflow uploads when e2e fails.
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: { baseURL: "http://localhost:3000" },
@@ -27,11 +27,12 @@ export default defineConfig({
       use: chromium,
     },
     {
-      // Timing-sensitive tests (frame-rate fallback, capture under the CSP,
-      // hung fonts): one at a time, after every other test has finished, so
-      // nothing else competes for the CPU. `workers` caps this project's
-      // concurrency; `dependencies` keeps it from overlapping "chromium"
-      // (a failure there skips these, and is reported first).
+      // Timing-sensitive tests (frame-rate fallback, a card click with that
+      // watch live, a multi-frame drag, capture under the CSP, hung fonts):
+      // one at a time, after every other test has finished, so nothing else
+      // competes for the CPU.
+      // `workers` caps this project's concurrency; `dependencies` keeps it
+      // from overlapping "chromium" (a failure there skips these).
       name: "serial",
       grep: /@serial/,
       dependencies: ["chromium"],

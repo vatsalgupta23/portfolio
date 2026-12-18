@@ -65,11 +65,13 @@ test("/ switches to the 3D view and mounts a canvas", async ({ page }) => {
   page.on("console", (m) => messages.push(m.text()));
   page.on("pageerror", (e) => messages.push(e.message));
 
+  await pauseSlowWatch(page);
   await page.goto("/");
   await skipUnless3D(page);
 
   await expect(page.locator("html")).toHaveAttribute("data-view", "3d");
-  await expect(page.locator("canvas")).toHaveCount(1, { timeout: 10_000 });
+  // Same budget as open3D(): the scene chunk can be slow to arrive while other workers render.
+  await expect(page.locator("canvas")).toHaveCount(1, { timeout: 15_000 });
   // The 2D site stays in the DOM for screen readers but is visually hidden.
   expect(await classicWidth(page)).toBeLessThanOrEqual(1);
   await expect(
@@ -89,6 +91,8 @@ test("/ switches to the 3D view and mounts a canvas", async ({ page }) => {
 });
 
 test("losing the WebGL context brings the 2D site back", async ({ page }) => {
+  // Paused, so the fallback below can only come from the lost context.
+  await pauseSlowWatch(page);
   await page.goto("/");
   await skipUnless3D(page);
   await expect(page.locator("canvas")).toHaveCount(1, { timeout: 10_000 });
@@ -163,6 +167,7 @@ test("a scene chunk that never arrives brings the 2D site back", async ({ page }
 });
 
 test("client navigation to / enters the 3D view", async ({ page }) => {
+  await pauseSlowWatch(page);
   await page.goto("/this-page-does-not-exist");
   await skipUnless3D(page);
   expect(await page.locator("html").getAttribute("data-view")).toBeNull();
@@ -188,8 +193,15 @@ async function expectStill3D(page: Page) {
   await expect(page.locator("html")).toHaveAttribute("data-view", "3d");
 }
 
-/** Waits until the scene has drawn and the binder's HTML controls are up. */
-async function open3D(page: Page) {
+/**
+ * Waits until the scene has drawn and the binder's HTML controls are up.
+ * SwiftShader is genuinely below the 24 fps floor, so the slow-fallback
+ * watch is paused (pauseSlowWatch) unless a test is about that watch
+ * (`slowWatch: true`): a test's timing must not depend on how loaded the
+ * machine is.
+ */
+async function open3D(page: Page, { slowWatch = false }: { slowWatch?: boolean } = {}) {
+  if (!slowWatch) await pauseSlowWatch(page);
   await page.goto("/");
   await skipUnless3D(page);
   await expect(page.locator("html")).toHaveAttribute("data-view", "3d");
@@ -342,7 +354,7 @@ test("a device too slow for the scene even degraded falls back to the 2D site", 
   const console_ = watchConsole(page);
   const warnings: string[] = [];
   page.on("console", (m) => m.type() === "warning" && warnings.push(m.text()));
-  await open3D(page);
+  await open3D(page, { slowWatch: true });
   await page.getByRole("button", { name: "Next page" }).focus();
 
   // Real slowness: a moderate CPU throttle keeps the scene under 24 fps.
@@ -395,8 +407,8 @@ const CARD_TEST_TIMEOUT = 60_000;
 const cardExpect = expect.configure({ timeout: 15_000 });
 
 /** Opens the binder on the Experience spread. */
-async function openExperience(page: Page) {
-  await open3D(page);
+async function openExperience(page: Page, options?: { slowWatch?: boolean }) {
+  await open3D(page, options);
   await page.getByRole("button", { name: "Open binder" }).click();
   await pressTab(page, "Experience");
   await expect(page.locator("[data-binder-status]")).toHaveText(/^Experience, page \d+ of \d+$/);
@@ -423,7 +435,8 @@ const EXPERIENCE_SPREAD = SPREADS[sectionStart(SPREADS, "experience")];
  * A point in the outer margin of the Experience spread's right-hand page, at
  * the height of its first card: right of the second sleeve column, so it's
  * empty however many cards the page holds. Measured from that card's focus
- * button (texture px → screen px by the card's on-screen width).
+ * button (texture px → screen px by the card's on-screen width), once the
+ * binder has stopped moving (it slides as it opens and the camera settles).
  */
 async function rightPageMargin(page: Page) {
   const right = EXPERIENCE_SPREAD.right;
@@ -431,11 +444,22 @@ async function rightPageMargin(page: Page) {
     throw new Error(`the Experience spread's right page has no cards to measure from: ${JSON.stringify(right)}`);
   }
   const card = [...experience, ...projects].find((c) => c.id === right.cardIds[0])!;
-  const box = (await (await landedCardButton(page, card)).boundingBox())!;
-  const scale = box.width / SLEEVE_PX.w;
-  const slot = slotPx(0);
-  const marginX = (slotPx(1).x + SLEEVE_PX.w + PAGE_TEX.width) / 2; // middle of the outer margin
-  return { x: box.x + (marginX - slot.x) * scale, y: box.y + box.height / 2 };
+  const button = await landedCardButton(page, card);
+  const measure = async () => {
+    const box = (await button.boundingBox())!;
+    const scale = box.width / SLEEVE_PX.w;
+    // Between the second column's sleeve edge and the page edge.
+    const marginX = slotPx(1).x + SLEEVE_PX.w + SLEEVE_PX.pad + (PAGE_TEX.width - slotPx(1).x - SLEEVE_PX.w - SLEEVE_PX.pad) / 3;
+    return { x: box.x + (marginX - slotPx(0).x) * scale, y: box.y + box.height / 2 };
+  };
+  let last = await measure();
+  for (let i = 0; i < 20; i++) {
+    await drawn(page);
+    const now = await measure();
+    if (Math.abs(now.x - last.x) < 1 && Math.abs(now.y - last.y) < 1) return now;
+    last = now;
+  }
+  throw new Error(`the binder never settled: last margin point ${JSON.stringify(last)}`);
 }
 
 const cardButton = (page: Page, card: { role: string; org: string }) =>
@@ -509,7 +533,9 @@ test("a flipped card shows its full details in a readable panel", async ({ page 
   console_.check();
 });
 
-test("clicking a card inspects it and the page margin still turns the page", async ({ page }) => {
+// @serial: runs with the slow-fallback watch live, so it must finish before
+// SwiftShader's (correct) fallback; alone, it has the CPU to itself.
+test("clicking a card inspects it and the page margin still turns the page", { tag: "@serial" }, async ({ page }) => {
   // Waits for every capture in flight before each click (see drawn()).
   test.setTimeout(90_000);
   const console_ = watchConsole(page);
@@ -517,7 +543,7 @@ test("clicking a card inspects it and the page margin still turns the page", asy
   // at once (no turn animation to wait for at SwiftShader's frame rate);
   // hit-testing is the same.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await openExperience(page);
+  await openExperience(page, { slowWatch: true });
   const status = page.locator("[data-binder-status]");
   const before = (await status.textContent())!;
   const card = experience[0];
@@ -535,7 +561,7 @@ test("clicking a card inspects it and the page margin still turns the page", asy
   await cardExpect(status).toHaveText(before);
 
   // Outer margin of the right-hand page (beside its top sleeves): a click there turns the page.
-  await drawn(page);
+  // (rightPageMargin waits for the page to be drawn and still.)
   const margin = await rightPageMargin(page);
   await page.mouse.click(margin.x, margin.y);
   await cardExpect(status).not.toHaveText(before);
@@ -543,20 +569,30 @@ test("clicking a card inspects it and the page margin still turns the page", asy
   console_.check();
 });
 
-test("dragging across an empty part of a sleeve page turns it", async ({ page }) => {
-  test.setTimeout(CARD_TEST_TIMEOUT);
+// @serial: a drag spans several frames, and under parallel SwiftShader load a
+// card capture can hold them for seconds; alone it has the CPU to itself.
+test("dragging across an empty part of a sleeve page turns it", { tag: "@serial" }, async ({ page }) => {
+  // Waits for every capture in flight before each drag step (see drawn()).
+  test.setTimeout(90_000);
   const console_ = watchConsole(page);
   await pauseSlowWatch(page);
   await openExperience(page);
   const status = page.locator("[data-binder-status]");
   const before = (await status.textContent())!;
   // The right page's outer margin is empty whatever the card count (no skip).
+  // Like a user, start once the page has drawn and stopped moving.
   const start = await rightPageMargin(page);
   const viewport = page.viewportSize()!;
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
-  // Drag the page edge over the spine onto the left page, then let go.
-  await page.mouse.move(viewport.width * 0.25, start.y, { steps: 6 });
+  await drawn(page);
+  // Drag the page edge over the spine onto the left page, then let go. Each
+  // step waits for a frame, so a capture can't fold the drag into one event.
+  const end = viewport.width * 0.25;
+  for (let i = 1; i <= 4; i++) {
+    await page.mouse.move(start.x + ((end - start.x) * i) / 4, start.y);
+    await drawn(page);
+  }
   await page.mouse.up();
   await cardExpect(status).not.toHaveText(before);
   await expectStill3D(page);

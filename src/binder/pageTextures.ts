@@ -1,6 +1,7 @@
 import { CanvasTexture, SRGBColorSpace, type Texture } from "three";
 import type { PageContent } from "./layout";
 import { SECTION_LABEL } from "./pageTurn";
+import { waitForFonts } from "./cards/fonts";
 
 /** The site's paper-and-ink palette (globals.css tokens). */
 export const PALETTE = {
@@ -22,8 +23,7 @@ export function cssFont(variable: string, generic: string): string {
 
 /** Resolves when the page fonts are ready, or after `ms` (fonts may never arrive). */
 export function fontsReady(ms = 3000): Promise<void> {
-  if (typeof document === "undefined" || !document.fonts) return Promise.resolve();
-  return Promise.race([document.fonts.ready.then(() => undefined), new Promise<void>((r) => setTimeout(r, ms))]);
+  return waitForFonts(ms).then(() => undefined);
 }
 
 const TEX_W = 512;

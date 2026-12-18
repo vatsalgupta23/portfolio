@@ -28,5 +28,8 @@ export default defineConfig({
     port: 3000,
     reuseExistingServer: !process.env.CI,
     timeout: 240_000,
+    // Enables the test-only fixture routes under /e2e (src/app/e2e). They are
+    // checked per request, so a production server without E2E=1 404s them.
+    env: { E2E: "1" },
   },
 });

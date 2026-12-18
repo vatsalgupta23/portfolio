@@ -1,0 +1,98 @@
+import {
+  CanvasTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  SRGBColorSpace,
+  type Texture,
+} from "three";
+import type { Spread } from "../layout";
+
+export type Side = "face" | "back";
+
+type Entry = { texture: Texture | null; failed: boolean };
+
+const keyOf = (id: string, side: Side) => `${id}:${side}`;
+const idOf = (key: string) => key.slice(0, key.lastIndexOf(":"));
+
+/**
+ * Lazily loaded card textures. `request` starts a load once per (id, side)
+ * and returns null until it is ready; `keepOnly` disposes every texture for
+ * cards outside the given set (including loads still in flight, which are
+ * disposed when they land). A failed load is not retried until the card has
+ * been evicted, so a broken card cannot trigger a load every frame.
+ */
+export class TextureCache {
+  private entries = new Map<string, Entry>();
+
+  constructor(
+    private readonly load: (id: string, side: Side) => Promise<Texture>,
+    private readonly onReady?: (id: string, side: Side) => void,
+  ) {}
+
+  get size(): number {
+    return this.entries.size;
+  }
+
+  request(id: string, side: Side): Texture | null {
+    const key = keyOf(id, side);
+    const hit = this.entries.get(key);
+    if (hit) return hit.texture;
+
+    const entry: Entry = { texture: null, failed: false };
+    this.entries.set(key, entry);
+    this.load(id, side).then(
+      (texture) => {
+        if (this.entries.get(key) !== entry) {
+          texture.dispose();
+          return;
+        }
+        entry.texture = texture;
+        this.onReady?.(id, side);
+      },
+      () => {
+        entry.failed = true;
+      },
+    );
+    return null;
+  }
+
+  keepOnly(ids: Set<string>): void {
+    for (const [key, entry] of this.entries) {
+      if (ids.has(idOf(key))) continue;
+      entry.texture?.dispose();
+      this.entries.delete(key);
+    }
+  }
+
+  dispose(): void {
+    this.keepOnly(new Set());
+  }
+}
+
+/** Ids of the cards on spread `index` and the spreads either side of it. */
+export function cardIdsNear(spreads: Spread[], index: number): Set<string> {
+  const ids = new Set<string>();
+  for (let i = index - 1; i <= index + 1; i++) {
+    const spread = spreads[i];
+    if (!spread) continue;
+    for (const page of [spread.left, spread.right]) {
+      if (page?.kind === "sleeves") page.cardIds.forEach((id) => ids.add(id));
+    }
+  }
+  return ids;
+}
+
+/**
+ * Wraps a rasterized card in a texture: sRGB, mipmapped, with the renderer's
+ * best anisotropic filtering so cards stay sharp at grazing angles.
+ */
+export function cardTexture(canvas: HTMLCanvasElement, maxAnisotropy: number): CanvasTexture {
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = Math.max(1, maxAnisotropy);
+  texture.generateMipmaps = true;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}

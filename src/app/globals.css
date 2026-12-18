@@ -400,6 +400,97 @@ a.ink-link:hover {
   opacity: calc(var(--hover) * 0.5);
 }
 
+/* ---------- flat cards for 3D textures (src/binder/cards) ---------- */
+.tc-static {
+  transform: none;
+  box-shadow: none;
+  cursor: default;
+  will-change: auto;
+}
+
+/* Card back: fixed at the rasterized size (300 x 419 CSS px). */
+.cb {
+  --cb-size: 14px;
+  width: 300px;
+  height: 419px;
+  aspect-ratio: auto;
+}
+.cb-inner {
+  gap: 2cqw;
+}
+.cb-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 2cqw;
+}
+.cb-titles {
+  flex: 1;
+  min-width: 0;
+}
+.cb-role {
+  font-family: var(--font-card), sans-serif;
+  font-size: 5.2cqw;
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+}
+.cb-org {
+  margin-top: 0.6cqw;
+  font-size: 3.6cqw;
+  font-weight: 600;
+  color: #2d3140;
+}
+.cb-meta {
+  font-family: var(--font-mono-face), monospace;
+  font-size: 3cqw;
+  color: #4b5163;
+  padding-bottom: 1.4cqw;
+  border-bottom: 0.3cqw solid rgba(0, 0, 0, 0.18);
+}
+.cb-bullets {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45em;
+  font-size: var(--cb-size);
+  line-height: 1.32;
+  color: #1f2230;
+}
+.cb-bullets li {
+  position: relative;
+  flex: none;
+  padding-left: 0.95em;
+  /* Clamped only once fitCardBack sets --cb-lines (unset var = no clamp). */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--cb-lines);
+  overflow: hidden;
+}
+.cb-bullets li::before {
+  content: "";
+  position: absolute;
+  left: 0.2em;
+  top: 0.52em;
+  width: 0.34em;
+  height: 0.34em;
+  border-radius: 50%;
+  background: var(--type-dark);
+}
+.cb-stack {
+  font-family: var(--font-mono-face), monospace;
+  font-size: 2.9cqw;
+  line-height: 1.35;
+  color: #3a3f4e;
+  padding-top: 1.4cqw;
+  border-top: 0.3cqw solid rgba(0, 0, 0, 0.18);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

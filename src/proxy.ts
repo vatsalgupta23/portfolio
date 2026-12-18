@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isBlockedFixture } from "@/security/fixtures";
 import { buildCsp, securityHeaders } from "@/security/headers";
 
 export function proxy(request: NextRequest) {
@@ -11,7 +12,12 @@ export function proxy(request: NextRequest) {
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", csp);
 
-  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  // Test fixtures (/e2e/*) only exist when the server runs with E2E=1. A
+  // rewrite to a path no route matches renders the site's 404 page with a
+  // real 404 status (a notFound() inside the streamed page would send 200).
+  const response = isBlockedFixture(request.nextUrl.pathname, process.env)
+    ? NextResponse.rewrite(new URL("/_e2e-fixtures-disabled", request.url), { request: { headers: requestHeaders } })
+    : NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", csp);
   for (const [key, value] of Object.entries(securityHeaders())) {
     response.headers.set(key, value);

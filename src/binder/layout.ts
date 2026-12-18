@@ -30,20 +30,48 @@ function sleevePages(
   return pages;
 }
 
+/**
+ * Pages in reading order, two to a spread. Education and Contact always share
+ * the last spread ("Education & contact"): when the pages before them are an
+ * odd count, the last project (or experience) spread gets a blank right page.
+ */
 export function buildSpreads(experience: CardData[], projects: CardData[], perPage = 4): Spread[] {
-  const pages: PageContent[] = [
+  const body: (PageContent | null)[] = [
     { kind: "about" },
     { kind: "skills" },
     ...sleevePages("experience", experience, perPage),
     ...sleevePages("projects", projects, perPage, "Projects"),
-    { kind: "education" },
-    { kind: "contact" },
   ];
+  if (body.length % 2 === 1) body.push(null);
+  const pages = [...body, { kind: "education" } as const, { kind: "contact" } as const];
   const spreads: Spread[] = [];
   for (let i = 0; i < pages.length; i += 2) {
     spreads.push({ left: pages[i], right: pages[i + 1] ?? null });
   }
   return spreads;
+}
+
+/**
+ * Index into `pagesInOrder(spreads)` of the first page on spread `spread`.
+ * Blank (null) pages are skipped in single-page mode, so this isn't 2·spread.
+ */
+export function firstPageOfSpread(spreads: Spread[], spread: number): number {
+  let n = 0;
+  for (let i = 0; i < Math.min(spread, spreads.length); i++) {
+    if (spreads[i].left) n++;
+    if (spreads[i].right) n++;
+  }
+  return n;
+}
+
+/** Spread holding page `page` (an index into `pagesInOrder(spreads)`). */
+export function spreadOfPage(spreads: Spread[], page: number): number {
+  let n = 0;
+  for (let i = 0; i < spreads.length; i++) {
+    n += (spreads[i].left ? 1 : 0) + (spreads[i].right ? 1 : 0);
+    if (page < n) return i;
+  }
+  return Math.max(0, spreads.length - 1);
 }
 
 export function sectionStart(spreads: Spread[], section: Section): number {

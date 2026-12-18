@@ -1,4 +1,4 @@
-import { pagesInOrder, sectionStart, type PageContent, type Section, type Spread } from "./layout";
+import { firstPageOfSpread, pagesInOrder, sectionStart, spreadOfPage, type PageContent, type Section, type Spread } from "./layout";
 
 export type Mode = "spread" | "single";
 export type BinderState = {
@@ -56,7 +56,9 @@ export function createReducer(spreads: Spread[]) {
   const cardIds = pages.flatMap((p) => (p.kind === "sleeves" ? p.cardIds : []));
 
   // Index (in the given mode) of the page or spread that holds a page number.
-  const indexForPage = (mode: Mode, page: number) => (mode === "spread" ? Math.floor(page / 2) : page);
+  const indexForPage = (mode: Mode, page: number) => (mode === "spread" ? spreadOfPage(spreads, page) : page);
+  // Two pages on the same spread (a blank page is skipped in single mode).
+  const sameSpread = (a: number, b: number) => spreadOfPage(spreads, a) === spreadOfPage(spreads, b);
 
   return function reduce(s: BinderState, a: BinderAction): BinderState {
     if (s.inspecting !== null) {
@@ -92,9 +94,9 @@ export function createReducer(spreads: Spread[]) {
       case "goto": {
         const spreadIdx = sectionStart(spreads, a.section);
         if (s.mode === "spread") return { ...s, open: true, anchor: a.section, index: spreadIdx };
-        const first = 2 * spreadIdx;
+        const first = firstPageOfSpread(spreads, spreadIdx);
         const page = pages[first] && sectionOfPage(pages[first]) !== a.section &&
-          pages[first + 1] && sectionOfPage(pages[first + 1]) === a.section
+          pages[first + 1] && sameSpread(first, first + 1) && sectionOfPage(pages[first + 1]) === a.section
           ? first + 1
           : first;
         return { ...s, open: true, anchor: a.section, index: clamp(page, pages.length - 1) };
@@ -103,14 +105,14 @@ export function createReducer(spreads: Spread[]) {
         if (a.mode === s.mode) return s;
         const held = s.inspecting !== null ? pageHoldingCard(pages, s.inspecting) : -1;
         if (a.mode === "single") {
-          let page = held !== -1 ? held : s.index * 2;
+          let page = held !== -1 ? held : firstPageOfSpread(spreads, s.index);
           if (held === -1 && s.anchor !== null) {
             const [l, r] = [pages[page], pages[page + 1]];
-            if (l && r && sectionOfPage(l) !== s.anchor && sectionOfPage(r) === s.anchor) page += 1;
+            if (l && r && sameSpread(page, page + 1) && sectionOfPage(l) !== s.anchor && sectionOfPage(r) === s.anchor) page += 1;
           }
           return { ...s, mode: "single", index: clamp(page, pages.length - 1) };
         }
-        const idx = held !== -1 ? Math.floor(held / 2) : Math.floor(s.index / 2);
+        const idx = spreadOfPage(spreads, held !== -1 ? held : s.index);
         return { ...s, mode: "spread", index: clamp(idx, spreads.length - 1) };
       }
       case "inspect":

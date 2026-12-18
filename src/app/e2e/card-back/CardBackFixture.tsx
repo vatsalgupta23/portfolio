@@ -1,13 +1,21 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { experience } from "@/data/resume";
+import { experience, projects } from "@/data/resume";
 import { CardBack } from "@/binder/cards/CardBack";
 import { drawFallbackCard } from "@/binder/cards/fallbackCanvas";
 import { rasterizeCard } from "@/binder/cards/rasterize";
-import { LONG_CARD } from "./fixture";
+import { LONG_CARD, SHORT_CARD } from "./fixture";
 
-type Result = { id: string; side: string; source: string; width: number; height: number; blank: boolean };
+type Result = {
+  id: string;
+  side: string;
+  source: string;
+  width: number;
+  height: number;
+  blank: boolean;
+  clamped?: boolean;
+};
 
 /** True when the centre of the canvas is fully transparent (nothing drawn). */
 function isBlank(canvas: HTMLCanvasElement): boolean {
@@ -19,17 +27,22 @@ function isBlank(canvas: HTMLCanvasElement): boolean {
 
 export function CardBackFixture() {
   const [results, setResults] = useState<Result[] | null>(null);
+  const [fallback, setFallback] = useState<Record<string, boolean>>({});
   const shelf = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let live = true;
     const el = shelf.current;
     // The canvas fallback, drawn directly, for visual review next to the captures.
-    for (const side of ["face", "back"] as const) {
-      const canvas = drawFallbackCard(LONG_CARD, side);
-      canvas.style.width = "300px";
-      canvas.dataset.card = `${LONG_CARD.id}:${side}:fallback`;
-      el?.appendChild(canvas);
+    const clamped: Record<string, boolean> = {};
+    for (const card of [LONG_CARD, SHORT_CARD]) {
+      for (const side of ["face", "back"] as const) {
+        const canvas = drawFallbackCard(card, side);
+        canvas.style.width = "300px";
+        canvas.dataset.card = `${card.id}:${side}:fallback`;
+        if (side === "back") clamped[card.id] = canvas.dataset.clamped === "true";
+        el?.appendChild(canvas);
+      }
     }
     const jobs = [experience[0], LONG_CARD].flatMap((card) =>
       (["face", "back"] as const).map(async (side) => {
@@ -45,10 +58,15 @@ export function CardBackFixture() {
           width: canvas.width,
           height: canvas.height,
           blank: isBlank(canvas),
+          ...(side === "back" ? { clamped: canvas.dataset.clamped === "true" } : {}),
         };
       }),
     );
-    void Promise.all(jobs).then((r) => live && setResults(r));
+    void Promise.all(jobs).then((r) => {
+      if (!live) return;
+      setFallback(clamped);
+      setResults(r);
+    });
     return () => {
       live = false;
       el?.replaceChildren();
@@ -58,12 +76,16 @@ export function CardBackFixture() {
   return (
     <main className="flex flex-wrap gap-8 p-8">
       <CardBack card={LONG_CARD} testId="card-back-long" />
-      <CardBack card={experience[0]} testId="card-back-real" />
+      <CardBack card={SHORT_CARD} testId="card-back-short" />
+      {[...experience, ...projects].map((card) => (
+        <CardBack key={card.id} card={card} testId={`card-back-${card.id}`} />
+      ))}
       <div ref={shelf} data-testid="raster-shelf" className="flex flex-wrap gap-4" />
       <output
         data-testid="raster-results"
         data-done={results ? "true" : "false"}
         data-results={JSON.stringify(results ?? [])}
+        data-fallback={JSON.stringify(fallback)}
       />
     </main>
   );

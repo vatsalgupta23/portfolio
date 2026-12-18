@@ -1,16 +1,51 @@
 import { test, expect, type Page } from "@playwright/test";
 import { spawn } from "node:child_process";
 import path from "node:path";
+import { experience, projects } from "../src/data/resume";
 
 /**
  * Card textures (Task 5). The fixture route renders CardBack for a synthetic
  * card with 5 × 300-character bullets and rasterizes card faces and backs.
- * It only exists while the server runs with E2E=1 (playwright.config.ts sets
- * it); otherwise it is a 404 (last test).
+ * The route is only compiled into builds made with E2E=1 (a .e2e.tsx page,
+ * see pageExtensions in next.config.ts; playwright.config.ts builds and
+ * starts the server with it) and the proxy 404s it at runtime unless the
+ * server also runs with E2E=1 (last test).
  */
 const FIXTURE = "/e2e/card-back";
 
-type Result = { id: string; side: string; source: string; width: number; height: number; blank: boolean };
+/**
+ * Real cards whose backs don't fit at the 12 px floor and are clamped: they
+ * must show the "…" and the "Full details when opened" line. Update this
+ * list when card copy changes.
+ */
+const CLAMPED_REAL = ["delta-dental", "museum", "startup-trading", "microfrontend"];
+
+type Marker = { clamped: boolean; marker: boolean; ellipsis: boolean; fits: boolean; size: number };
+
+/** Clamp state of a rendered CardBack, as a reader of the texture would see it. */
+async function markerState(page: Page, testId: string): Promise<Marker> {
+  return page.getByTestId(testId).evaluate((el) => {
+    const more = el.querySelector(".cb-more");
+    const list = el.querySelector("ul")!;
+    return {
+      clamped: (el as HTMLElement).dataset.clamped === "true",
+      marker: !!more && getComputedStyle(more).display !== "none" && /full details/i.test(more.textContent ?? ""),
+      ellipsis: [...el.querySelectorAll("li")].some((li) => (li.textContent ?? "").trimEnd().endsWith("…")),
+      fits: list.scrollHeight <= list.clientHeight && el.scrollHeight <= el.clientHeight,
+      size: parseFloat(getComputedStyle(el.querySelector("li")!).fontSize),
+    };
+  });
+}
+
+type Result = {
+  id: string;
+  side: string;
+  source: string;
+  width: number;
+  height: number;
+  blank: boolean;
+  clamped?: boolean;
+};
 
 function collectCsp(page: Page) {
   const messages: string[] = [];
@@ -59,16 +94,43 @@ test("a long card back fits its face: text shrinks to ≥ 12 px, then clamps (Re
   expect(m.sizes[0]).toBe(12);
   expect(m.clamp).not.toBe("");
 
-  // A real card's back keeps the full 14 px and no clamp.
-  const real = await page.getByTestId("card-back-real").evaluate((el) => ({
-    size: parseFloat(getComputedStyle(el.querySelector("li")!).fontSize),
-    clamp: el.querySelector("ul")!.style.getPropertyValue("--cb-lines"),
-    fits: el.scrollHeight <= el.clientHeight,
-  }));
-  expect(real.fits).toBe(true);
-  expect(real.size).toBeGreaterThanOrEqual(12);
-
   expect(csp()).toEqual([]);
+});
+
+test("clamped backs show a visible marker; backs that fit do not", async ({ page }) => {
+  await page.goto(FIXTURE);
+  await page.evaluate(() => document.fonts.ready);
+
+  // Synthetic extremes.
+  expect(await markerState(page, "card-back-long")).toMatchObject({
+    clamped: true,
+    marker: true,
+    ellipsis: true,
+    fits: true,
+  });
+  expect(await markerState(page, "card-back-short")).toMatchObject({
+    clamped: false,
+    marker: false,
+    ellipsis: false,
+    fits: true,
+    size: 14,
+  });
+
+  // Every real card: which ones clamp, and that clamping always shows the marker.
+  const clamped: string[] = [];
+  for (const card of [...experience, ...projects]) {
+    const m = await markerState(page, `card-back-${card.id}`);
+    expect(m.fits, card.id).toBe(true);
+    expect(m.size, card.id).toBeGreaterThanOrEqual(12);
+    expect(m.marker, card.id).toBe(m.clamped);
+    expect(m.ellipsis, card.id).toBe(m.clamped);
+    if (m.clamped) clamped.push(card.id);
+  }
+  expect(clamped).toEqual(CLAMPED_REAL);
+
+  // The canvas fallback marks clamping the same way.
+  const fallback = JSON.parse((await page.getByTestId("raster-results").getAttribute("data-fallback")) ?? "{}");
+  expect(fallback).toEqual({ "e2e-long": true, "e2e-short": false });
 });
 
 test("cards rasterize under the strict CSP with modern-screenshot", async ({ page }) => {
@@ -79,6 +141,8 @@ test("cards rasterize under the strict CSP with modern-screenshot", async ({ pag
   for (const r of list) {
     expect(r, JSON.stringify(r)).toMatchObject({ source: "dom", width: 900, height: 1257, blank: false });
   }
+  // The marker is real text in the captured back, not a line-clamp ellipsis.
+  expect(list.find((r) => r.id === "e2e-long" && r.side === "back")?.clamped).toBe(true);
   expect(csp()).toEqual([]);
 });
 
@@ -104,7 +168,9 @@ test("the fixture route is a 404 when the server runs without E2E=1", async ({ r
   const env: NodeJS.ProcessEnv = { ...process.env, PORT: String(port) };
   delete env.E2E;
   const next = path.join(process.cwd(), "node_modules", "next", "dist", "bin", "next");
-  // Same production build as the main test server, started without E2E.
+  // The E2E build (the route exists) served without E2E=1: the proxy 404s it.
+  // Builds without E2E=1 have no such route at all (fixtures.test.ts checks
+  // pageExtensions; verified with a plain `npm run build`).
   const server = spawn(process.execPath, [next, "start", "-p", String(port)], { env, stdio: "ignore" });
   try {
     const url = `http://localhost:${port}${FIXTURE}`;

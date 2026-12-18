@@ -33,3 +33,16 @@ export const LONG_CARD: CardData = {
   stack: ["TypeScript", "React", "Playwright", "Vitest", "Three.js", "WebGL", "CSS", "Node.js"],
   bullets: [0, 1, 2, 3, 4].map(bullet),
 };
+
+/** Synthetic card whose back fits at 14 px with no clamping. */
+export const SHORT_CARD: CardData = {
+  ...LONG_CARD,
+  id: "e2e-short",
+  name: "Short Tester",
+  rarity: "Common",
+  type: "grass",
+  role: "Tester",
+  org: "Fixture Labs",
+  bullets: ["Wrote one short bullet.", "And another."],
+  stack: ["TypeScript"],
+};

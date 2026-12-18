@@ -13,9 +13,10 @@ export const metadata: Metadata = {
 export const instant = false;
 
 /**
- * Test-only page for e2e/card-back.spec.ts. It exists only while the server
- * runs with E2E=1 (Playwright's webServer sets it); every other server,
- * including production, answers 404.
+ * Test-only page for e2e/card-back.spec.ts. The .e2e.tsx extension keeps it
+ * out of every build not made with E2E=1 (next.config.ts pageExtensions), so
+ * production has no such route. In an E2E build served without E2E=1 the
+ * proxy 404s it, and this check is the last guard.
  */
 export default async function CardBackFixturePage() {
   await connection();

@@ -2,6 +2,7 @@ import { SET_TOTAL, type CardData } from "@/data/resume";
 import { TYPE_COLORS } from "@/components/TypeIcon";
 import { cssFont } from "../pageTextures";
 import type { Side } from "./textureCache";
+import { MORE_TEXT } from "./CardBack";
 
 /** Card size in CSS px; textures are this times the scale (3 → 900 × 1257). */
 export const CARD_W = 300;
@@ -24,6 +25,16 @@ export function wrapLines(
   width: number,
   maxLines = Infinity,
 ): string[] {
+  return wrapText(g, text, width, maxLines).lines;
+}
+
+/** wrapLines, also saying whether the text was cut. */
+export function wrapText(
+  g: Pick<CanvasRenderingContext2D, "measureText">,
+  text: string,
+  width: number,
+  maxLines = Infinity,
+): { lines: string[]; truncated: boolean } {
   const words = text.split(/\s+/).filter(Boolean);
   const lines: string[] = [];
   let line = "";
@@ -39,11 +50,11 @@ export function wrapLines(
       let last = lines[maxLines - 1];
       while (last && g.measureText(`${last}…`).width > width) last = last.slice(0, -1);
       lines[maxLines - 1] = `${last.trimEnd()}…`;
-      return lines;
+      return { lines, truncated: true };
     }
   }
   if (line) lines.push(line);
-  return lines;
+  return { lines, truncated: false };
 }
 
 function frame(g: CanvasRenderingContext2D, card: CardData) {
@@ -134,7 +145,7 @@ function drawFace(g: CanvasRenderingContext2D, card: CardData) {
   g.textAlign = "left";
 }
 
-function drawBack(g: CanvasRenderingContext2D, card: CardData) {
+function drawBack(g: CanvasRenderingContext2D, card: CardData): boolean {
   const display = cssFont("--font-card", "sans-serif");
   const body = cssFont("--font-body", "sans-serif");
   const mono = cssFont("--font-mono-face", "monospace");
@@ -158,25 +169,52 @@ function drawBack(g: CanvasRenderingContext2D, card: CardData) {
   y += 16;
 
   // Bullets at the 12 px floor, clamped to what fits above the stack line.
-  const bottom = CARD_H - 62;
+  // If any is shortened, room is kept for the "Full details" line.
   const size = 12;
   const lh = size * 1.3;
   g.font = `400 ${size}px ${body}`;
-  g.fillStyle = "#1f2230";
-  for (const b of card.bullets) {
-    const room = Math.floor((bottom - y) / lh);
-    if (room < 1) break;
-    const lines = wrapLines(g, b, width - 12, Math.min(room, 4));
-    g.beginPath();
-    g.arc(left + 3, y + lh / 2 - 1, 2, 0, Math.PI * 2);
-    g.fill();
-    for (const line of lines) {
-      y += lh;
-      g.fillText(line, left + 12, y - 4);
+  const layout = (bottom: number) => {
+    const blocks: { top: number; lines: string[] }[] = [];
+    let clamped = false;
+    let top = y;
+    for (const b of card.bullets) {
+      const room = Math.floor((bottom - top) / lh);
+      if (room < 1) {
+        clamped = true;
+        break;
+      }
+      const { lines, truncated } = wrapText(g, b, width - 12, Math.min(room, 4));
+      if (truncated) clamped = true;
+      blocks.push({ top, lines });
+      top += lines.length * lh + 4;
     }
-    y += 4;
-  }
+    return { blocks, clamped };
+  };
+  let bullets = layout(CARD_H - 62);
+  const clamped = bullets.clamped;
+  if (clamped) bullets = layout(CARD_H - 76);
 
+  g.fillStyle = "#1f2230";
+  for (const { top, lines } of bullets.blocks) {
+    g.beginPath();
+    g.arc(left + 3, top + lh / 2 - 1, 2, 0, Math.PI * 2);
+    g.fill();
+    lines.forEach((line, i) => g.fillText(line, left + 12, top + (i + 1) * lh - 4));
+  }
+  if (clamped) {
+    g.font = `italic 600 9.5px ${body}`;
+    g.fillStyle = TYPE_COLORS[card.type].dark;
+    g.textAlign = "right";
+    g.fillText(MORE_TEXT, CARD_W - 22, CARD_H - 62);
+    g.textAlign = "left";
+  }
+  return clamped;
+}
+
+function drawStack(g: CanvasRenderingContext2D, card: CardData) {
+  const mono = cssFont("--font-mono-face", "monospace");
+  const left = 22;
+  const width = CARD_W - 44;
   g.font = `400 8.5px ${mono}`;
   g.fillStyle = "#3a3f4e";
   let sy = CARD_H - 46;
@@ -190,7 +228,9 @@ function drawBack(g: CanvasRenderingContext2D, card: CardData) {
  * A simpler card drawn with the 2D canvas API (no DOM capture, nothing the
  * CSP can block), used when rasterizing the DOM card fails so a sleeve is
  * never blank: frame and type colour, name, HP and org on the face; role,
- * org, dates, bullets and stack on the back.
+ * org, dates, bullets and stack on the back (with "…" and the "Full
+ * details when opened" line when bullets had to be shortened; the canvas
+ * gets `data-clamped`).
  */
 export function drawFallbackCard(card: CardData, side: Side, scale = 3): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
@@ -202,7 +242,11 @@ export function drawFallbackCard(card: CardData, side: Side, scale = 3): HTMLCan
   g.scale(scale, scale);
   g.textBaseline = "alphabetic";
   frame(g, card);
-  if (side === "face") drawFace(g, card);
-  else drawBack(g, card);
+  if (side === "face") {
+    drawFace(g, card);
+  } else {
+    canvas.dataset.clamped = String(drawBack(g, card));
+    drawStack(g, card);
+  }
   return canvas;
 }

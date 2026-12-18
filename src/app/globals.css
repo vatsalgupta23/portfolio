@@ -433,6 +433,10 @@ a.ink-link:hover {
   font-weight: 800;
   line-height: 1.12;
   letter-spacing: -0.01em;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
 }
 .cb-org {
   margin-top: 0.6cqw;
@@ -477,6 +481,19 @@ a.ink-link:hover {
   height: 0.34em;
   border-radius: 50%;
   background: var(--type-dark);
+}
+/* Only on backs whose bullets were shortened (fitCardBack sets data-clamped). */
+.cb-more {
+  display: none;
+  margin-top: -0.6cqw;
+  font-size: 3.2cqw;
+  font-style: italic;
+  font-weight: 600;
+  text-align: right;
+  color: var(--type-dark);
+}
+.cb[data-clamped="true"] .cb-more {
+  display: block;
 }
 .cb-stack {
   font-family: var(--font-mono-face), monospace;

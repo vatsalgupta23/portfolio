@@ -9,7 +9,7 @@ import type { Spread } from "../layout";
 
 export type Side = "face" | "back";
 
-type Entry = { texture: Texture | null; failed: boolean };
+type Entry = { texture: Texture | null; controller: AbortController };
 
 const keyOf = (id: string, side: Side) => `${id}:${side}`;
 const idOf = (key: string) => key.slice(0, key.lastIndexOf(":"));
@@ -18,14 +18,16 @@ const idOf = (key: string) => key.slice(0, key.lastIndexOf(":"));
  * Lazily loaded card textures. `request` starts a load once per (id, side)
  * and returns null until it is ready; `keepOnly` disposes every texture for
  * cards outside the given set (including loads still in flight, which are
- * disposed when they land). A failed load is not retried until the card has
- * been evicted, so a broken card cannot trigger a load every frame.
+ * disposed when they land, and whose AbortSignal is aborted so a queued
+ * capture can be skipped). A failed load leaves its entry empty and is not
+ * retried until the card has been evicted, so a broken card cannot trigger a
+ * load every frame.
  */
 export class TextureCache {
   private entries = new Map<string, Entry>();
 
   constructor(
-    private readonly load: (id: string, side: Side) => Promise<Texture>,
+    private readonly load: (id: string, side: Side, signal: AbortSignal) => Promise<Texture>,
     private readonly onReady?: (id: string, side: Side) => void,
   ) {}
 
@@ -38,9 +40,9 @@ export class TextureCache {
     const hit = this.entries.get(key);
     if (hit) return hit.texture;
 
-    const entry: Entry = { texture: null, failed: false };
+    const entry: Entry = { texture: null, controller: new AbortController() };
     this.entries.set(key, entry);
-    this.load(id, side).then(
+    this.load(id, side, entry.controller.signal).then(
       (texture) => {
         if (this.entries.get(key) !== entry) {
           texture.dispose();
@@ -50,7 +52,7 @@ export class TextureCache {
         this.onReady?.(id, side);
       },
       () => {
-        entry.failed = true;
+        // Left empty: not retried while the card stays in the cache.
       },
     );
     return null;
@@ -60,6 +62,7 @@ export class TextureCache {
     for (const [key, entry] of this.entries) {
       if (ids.has(idOf(key))) continue;
       entry.texture?.dispose();
+      entry.controller.abort();
       this.entries.delete(key);
     }
   }

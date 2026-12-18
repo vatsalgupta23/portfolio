@@ -13,23 +13,61 @@ const MAX_LINES = 24;
 
 const fits = (list: HTMLElement) => list.scrollHeight <= list.clientHeight;
 
+/** Shown at the bottom of a back whose bullets had to be shortened. */
+export const MORE_TEXT = "Full details when opened";
+
+/** `text` cut to `length` characters at a word boundary, with a real "…". */
+function cut(text: string, length: number): string {
+  let head = text.slice(0, length);
+  const space = head.lastIndexOf(" ");
+  if (length < text.length && space > length - 16) head = head.slice(0, space);
+  return `${head.replace(/[\s,;:.\u2013\u2014-]+$/, "")}\u2026`;
+}
+
+/**
+ * Replaces a clamped bullet's text with the longest prefix + "…" that fits
+ * its clamped height, so the cut is visible in any renderer (modern-screenshot
+ * does not draw line-clamp's own ellipsis).
+ */
+function truncate(li: HTMLElement): void {
+  const full = li.dataset.full ?? "";
+  const ok = () => li.scrollHeight <= li.clientHeight;
+  let lo = 0;
+  let hi = full.length - 1;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    li.textContent = cut(full, mid);
+    if (ok()) lo = mid;
+    else hi = mid - 1;
+  }
+  li.textContent = cut(full, lo);
+}
+
 /**
  * Makes the bullets fit the back (Review Focus 5): shrink the font from 14 px
- * to 12 px; if they still overflow, cap every bullet at the same number of
- * lines (ellipsis via line-clamp), lowering the cap until the list fits,
- * then hand any room left over to the bullets in order, a line at a time.
- * Works on the DOM directly so it finishes within one commit.
+ * to 12 px; if they still overflow, mark the back as clamped (which shows the
+ * "Full details when opened" line), cap every bullet at the same number of
+ * lines, lowering the cap until the list fits, hand any room left over to
+ * the bullets in order a line at a time, and finally cut each overflowing
+ * bullet's text to what its lines hold, ending in "…". Works on the DOM
+ * directly (the bullets' text is owned here, from `data-full`) so it
+ * finishes within one commit.
  */
 export function fitCardBack(root: HTMLElement): void {
   const list = root.querySelector<HTMLElement>(".cb-bullets");
   if (!list) return;
   const items = [...list.querySelectorAll<HTMLElement>(":scope > li")];
+  delete root.dataset.clamped;
   list.style.removeProperty("--cb-lines");
-  items.forEach((li) => li.style.removeProperty("--cb-lines"));
+  items.forEach((li) => {
+    li.textContent = li.dataset.full ?? "";
+    li.style.removeProperty("--cb-lines");
+  });
   for (let size = BACK_FONT_MAX; size >= BACK_FONT_MIN; size -= BACK_FONT_STEP) {
     list.style.setProperty("--cb-size", `${size}px`);
     if (fits(list)) return;
   }
+  root.dataset.clamped = "true";
   let cap = MAX_LINES;
   for (; cap > 1; cap--) {
     list.style.setProperty("--cb-lines", String(cap));
@@ -45,6 +83,7 @@ export function fitCardBack(root: HTMLElement): void {
       }
     }
   }
+  for (const li of items) if (li.scrollHeight > li.clientHeight) truncate(li);
 }
 
 /**
@@ -96,10 +135,12 @@ export function CardBack({ card, testId }: { card: CardData; testId?: string }) 
             {card.dates} · {card.location}
           </p>
           <ul className="cb-bullets">
+            {/* Text is set (and shortened if needed) by fitCardBack from data-full. */}
             {card.bullets.map((b, i) => (
-              <li key={i}>{b}</li>
+              <li key={i} data-full={b} />
             ))}
           </ul>
+          <p className="cb-more">{MORE_TEXT}</p>
           <p className="cb-stack">{card.stack.join(", ")}</p>
           <div className="tc-footer">
             <span>{card.name}</span>

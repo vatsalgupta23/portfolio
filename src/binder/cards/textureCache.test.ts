@@ -35,8 +35,8 @@ describe("TextureCache", () => {
     expect(cache.request("a", "face")).toBeNull();
     expect(cache.request("a", "back")).toBeNull();
     expect(load).toHaveBeenCalledTimes(2);
-    expect(load).toHaveBeenCalledWith("a", "face");
-    expect(load).toHaveBeenCalledWith("a", "back");
+    expect(load).toHaveBeenCalledWith("a", "face", expect.any(AbortSignal));
+    expect(load).toHaveBeenCalledWith("a", "back", expect.any(AbortSignal));
 
     const tex = await settle("a:face");
     expect(cache.request("a", "face")).toBe(tex);
@@ -78,6 +78,20 @@ describe("TextureCache", () => {
     const late = await settle("a:face");
     expect(late.dispose).toHaveBeenCalledTimes(1);
     expect(cache.size).toBe(0);
+  });
+
+  it("aborts the signal of a load that is evicted before it finishes", () => {
+    const signals = new Map<string, AbortSignal>();
+    const load = vi.fn((id: string, side: Side, signal: AbortSignal) => {
+      signals.set(`${id}:${side}`, signal);
+      return new Promise<Texture>(() => {});
+    });
+    const cache = new TextureCache(load);
+    cache.request("a", "face");
+    cache.request("b", "face");
+    cache.keepOnly(new Set(["b"]));
+    expect(signals.get("a:face")!.aborted).toBe(true);
+    expect(signals.get("b:face")!.aborted).toBe(false);
   });
 
   it("tells the listener when a texture becomes ready", async () => {

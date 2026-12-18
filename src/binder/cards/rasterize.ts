@@ -70,6 +70,7 @@ async function capture(card: CardData, side: Side, scale: number, embedFonts: bo
     );
     const node = host.firstElementChild;
     if (!(node instanceof HTMLElement)) throw new Error("card did not render");
+    const clamped = node.dataset.clamped === "true";
     const canvas = await withTimeout(
       domToCanvas(node, {
         width: CARD_W,
@@ -83,6 +84,7 @@ async function capture(card: CardData, side: Side, scale: number, embedFonts: bo
     );
     if (canvas.width < 1 || canvas.height < 1) throw new Error("empty capture");
     canvas.dataset.source = "dom";
+    if (side === "back") canvas.dataset.clamped = String(clamped);
     return canvas;
   } finally {
     root.unmount();
@@ -98,13 +100,24 @@ let queue: Promise<unknown> = Promise.resolve();
  * page fonts are ready or 3 s have passed (Review Focus 4: a timeout still
  * produces a texture). Captures run one
  * at a time to keep the main thread responsive. On any error, the canvas
- * fallback is returned instead, so this never rejects. The canvas's
- * `data-source` says which path produced it ("dom" or "fallback").
+ * fallback is returned instead, so this only rejects (with an AbortError)
+ * when `signal` was aborted before the capture started, e.g. because the
+ * card was evicted while it waited in the queue. The canvas's `data-source`
+ * says which path produced it ("dom" or "fallback"); backs also carry
+ * `data-clamped`.
  */
-export function rasterizeCard(card: CardData, side: Side, scale = 3): Promise<HTMLCanvasElement> {
+export function rasterizeCard(
+  card: CardData,
+  side: Side,
+  scale = 3,
+  signal?: AbortSignal,
+): Promise<HTMLCanvasElement> {
   const run = async () => {
+    signal?.throwIfAborted();
+    const embedFonts = await fontsLoaded();
+    signal?.throwIfAborted();
     try {
-      return await capture(card, side, scale, await fontsLoaded());
+      return await capture(card, side, scale, embedFonts);
     } catch {
       return drawFallbackCard(card, side, scale);
     }

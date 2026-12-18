@@ -54,7 +54,8 @@ export function Controls() {
      */
     const keepFocus = (dir: 1 | -1) => {
       const active = document.activeElement;
-      if (active?.closest(".binder-open")) focusNextOnOpen.current = true;
+      // Only → opens the binder (← on the closed binder does nothing).
+      if (active?.closest(".binder-open")) focusNextOnOpen.current = dir === 1;
       else if (active?.closest(".binder-cards, .binder-links")) {
         (dir === 1 ? nextButton : prevButton).current?.focus({ preventScroll: true });
       }

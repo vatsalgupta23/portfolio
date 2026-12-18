@@ -30,12 +30,13 @@ describe("createSlowWatch", () => {
   });
   it("judges a visible 0.5 fps device slow (long gaps count as slow time)", () => {
     const w = make();
-    // Frames every 2 s for 15 s while the tab stays visible.
-    expect(run(w, 0.5, 15_000)).toContain("slow");
+    // Frames every 2 s while the tab stays visible: each gap counts as 0.5 s,
+    // so it reads ~2 fps and a window fills after 10 frames (~20 s).
+    expect(run(w, 0.5, 22_000)).toContain("slow");
   });
   it("judges a visible 1 fps device slow within one window", () => {
     const w = make();
-    const v = run(w, 1, 6_000);
+    const v = run(w, 1, 11_000); // reads ~2 fps (gaps clamped to 0.5 s): 10 frames fill a window
     expect(v).toContain("slow");
   });
   it("restarts the window when the tab was hidden during a gap", () => {
@@ -60,15 +61,31 @@ describe("createSlowWatch", () => {
   });
   it("still excludes capture-busy frames even across long gaps", () => {
     const w = make();
-    // Every other frame is a 3 s capture stall; the frames between are 60 fps.
+    // A 3 s capture stall, then 10 fast frames (60 fps), repeated. Counted,
+    // the stalls (clamped to 0.5 s each) would make it ~16 fps: slow.
     const verdicts: string[] = [];
     let t = 0;
-    for (let i = 0; i < 60; i++) {
-      const busy = i % 3 === 0;
+    for (let i = 0; i < 220; i++) {
+      const busy = i % 11 === 0;
       t += busy ? 3_000 : 1000 / 60;
       verdicts.push(w.tick(t, busy));
     }
+    // (Each capture restarts the window, so no verdict at all here.)
     expect(verdicts).not.toContain("slow");
+  });
+  it("keeps a 30 fps device in 3D through one 2 s stall", () => {
+    const w = make();
+    const v = run(w, 30, 3_000);
+    v.push(w.tick(5_000)); // one 2 s gap (a GC pause, a busy tab)
+    v.push(...run(w, 30, 10_000, 5_000 + 1000 / 30));
+    expect(v).not.toContain("slow");
+  });
+  it("keeps 3D after a 10-minute gap with no visibilitychange (sleep/resume)", () => {
+    const w = make();
+    const v = run(w, 60, 3_000);
+    v.push(w.tick(603_000));
+    v.push(...run(w, 60, 10_000, 603_000 + 1000 / 60));
+    expect(v).not.toContain("slow");
   });
   it("ignores a hidden tab's throttled frames", () => {
     const w = make();

@@ -14,9 +14,11 @@ export const SLOW_FALLBACK_FPS = 24;
  * Never judges a hidden tab (browsers throttle or stop its rAF):
  * `setHidden(true)` pauses, and after `setHidden(false)` it waits `resumeMs`
  * before measuring again. A long gap between frames while the tab stayed
- * visible is just a very slow frame and counts as elapsed time, so a 0.5 fps
- * device is still judged slow. `tick(now, busy)` runs once per frame and
- * never allocates.
+ * visible is a very slow frame and counts as elapsed time, but only up to
+ * `maxGapMs`: a 0.5 fps device still reads ~2 fps and is judged slow, while
+ * one stall (or a sleep/resume without a visibilitychange) can't sink a
+ * window on a device that is otherwise fast enough. `tick(now, busy)` runs
+ * once per frame and never allocates.
  *
  * Loading is not slowness: a frame that overlapped a card capture
  * (`busy`), and the frame after it, are never counted. They restart the
@@ -26,12 +28,17 @@ export function createSlowWatch({
   windowMs,
   minFps,
   resumeMs = 2000,
+  maxGapMs = 500,
 }: {
   windowMs: number;
   minFps: number;
   resumeMs?: number;
+  maxGapMs?: number;
 }) {
   let start = -1;
+  let last = -1;
+  /** Measured time this window, each frame gap clamped to maxGapMs. */
+  let elapsed = 0;
   let frames = 0;
   let hidden = false;
   let resumeAt = -Infinity;
@@ -39,7 +46,8 @@ export function createSlowWatch({
   let settle = 0;
 
   const restart = (now: number) => {
-    start = now;
+    start = last = now;
+    elapsed = 0;
     frames = 0;
   };
 
@@ -65,7 +73,8 @@ export function createSlowWatch({
         return "measuring";
       }
       frames++;
-      const elapsed = now - start;
+      elapsed += Math.min(now - last, maxGapMs);
+      last = now;
       if (elapsed < windowMs) return "measuring";
       const fps = (frames * 1000) / elapsed;
       restart(now);

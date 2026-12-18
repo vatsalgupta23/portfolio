@@ -2,59 +2,17 @@
 
 import { createContext, createElement, useContext, useEffect, useState, type ReactNode } from "react";
 import { useThree } from "@react-three/fiber";
-import type { Object3D, Texture } from "three";
+import type { Texture } from "three";
+import type { CardData } from "@/data/resume";
 import type { PageContent } from "../layout";
 import { createPageArt } from "../pageTextures";
 import { useBinder } from "../useBinder";
 import { cardById } from "./CardMesh";
+import { CardStore } from "./cardStore";
+
+export { CardStore };
 import { rasterizeCard } from "./rasterize";
-import { cardIdsNear, cardTexture, TextureCache } from "./textureCache";
-
-/**
- * Mutable state shared between the 3D cards and the HTML layer, read and
- * written from frame loops and event handlers (never rendered from, so
- * changing it re-renders nothing).
- */
-export class CardStore {
-  /** In-sleeve card meshes of the pages lying open, by card id. */
-  readonly slots = new Map<string, Object3D>();
-  /** Hidden focus buttons over those cards (FocusLayer), by card id. */
-  readonly buttons = new Map<string, HTMLButtonElement>();
-  /** Card whose focus button has keyboard focus (drawn with a 3D focus ring). */
-  focused: string | null = null;
-  /** Card under the pointer. */
-  hovered: string | null = null;
-  /** Card lifted out of its sleeve by the inspector (its sleeve shows empty). */
-  out: string | null = null;
-  /** performance.now() since when the binder has been open and still (no turn, cover settled). */
-  restingSince: number | null = null;
-
-  /** Called every frame by the binder. */
-  setResting(resting: boolean, now: number) {
-    if (!resting) this.restingSince = null;
-    else this.restingSince ??= now;
-  }
-
-  setFocused(id: string | null) {
-    this.focused = id;
-  }
-  /** Clears focus/hover/out only if it is still `id`'s. */
-  clearFocused(id: string) {
-    if (this.focused === id) this.focused = null;
-  }
-  setHovered(id: string | null) {
-    this.hovered = id;
-  }
-  clearHovered(id: string) {
-    if (this.hovered === id) this.hovered = null;
-  }
-  setOut(id: string | null) {
-    this.out = id;
-  }
-  clearOut(id: string) {
-    if (this.out === id) this.out = null;
-  }
-}
+import { cardIdsNear, cardTexture, TextureCache, type Side } from "./textureCache";
 
 const StoreContext = createContext<CardStore | null>(null);
 
@@ -78,8 +36,20 @@ type Cards = {
 
 const CardsContext = createContext<Cards | null>(null);
 
-/** Resolves once the browser has drawn a frame. */
-const afterNextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+/**
+ * Spaces captures out: at least one clean frame drawn, then the browser's
+ * next idle period (requestIdleCallback where it exists, else one more frame).
+ */
+async function breather(): Promise<void> {
+  await nextFrame();
+  if (typeof requestIdleCallback === "function") {
+    await new Promise<void>((resolve) => requestIdleCallback(() => resolve(), { timeout: 1000 }));
+  } else {
+    await nextFrame();
+  }
+}
 
 /** A capture starts only after the binder has been still this long. */
 const REST_MS = 400;
@@ -122,17 +92,27 @@ export function CardsProvider({ children }: { children: ReactNode }) {
       return image instanceof HTMLCanvasElement ? image : null;
     };
     const art = createPageArt(faceCanvas);
-    // Captures run one at a time, each after a drawn frame and only while
-    // the binder is at rest, so page turns and the cover never stall on them.
+    // Captures run one at a time, spaced out by a clean frame and an idle
+    // period, and only while the binder is at rest, so page turns, the cover
+    // and the inspected card never stall on them. While one runs the store
+    // says so, and frame-rate checks skip that stretch (loading isn't slowness).
     let turn: Promise<unknown> = Promise.resolve();
+    const capture = async (card: CardData, side: Side, signal: AbortSignal) => {
+      store.beginCapture();
+      try {
+        return await rasterizeCard(card, side, RASTER_SCALE, signal);
+      } finally {
+        store.endCapture(performance.now());
+      }
+    };
     const cache = new TextureCache(
       async (id, side, signal) => {
         const card = cardById.get(id);
         if (!card) throw new Error(`unknown card ${id}`);
         const mine = turn
-          .then(afterNextFrame, afterNextFrame)
+          .then(breather, breather)
           .then(() => whenResting(store, signal))
-          .then(() => rasterizeCard(card, side, RASTER_SCALE, signal));
+          .then(() => capture(card, side, signal));
         turn = mine.catch(() => undefined);
         const canvas = await mine;
         const texture = cardTexture(canvas, maxAnisotropy);
@@ -161,10 +141,12 @@ export function CardsProvider({ children }: { children: ReactNode }) {
     if (!state.open) return;
     const near = cardIdsNear(spreads, spreadIndex);
     value.cache.keepOnly(near);
-    // Faces for the open spread first, then its neighbours.
+    // Faces for the open spread first, then its neighbours, then the open
+    // spread's backs (so a first inspect doesn't capture mid-lift).
     const here = cardIdsNear(spreads.slice(spreadIndex, spreadIndex + 1), 0);
     for (const id of here) value.cache.request(id, "face");
     for (const id of near) value.cache.request(id, "face");
+    for (const id of here) value.cache.request(id, "back");
   }, [value, spreads, spreadIndex, state.open]);
 
   useEffect(() => dispose, [dispose]);

@@ -23,6 +23,8 @@ const FADE_S = 0.2;
 /** How dark the binder gets behind an inspected card. */
 const DIM = 0.55;
 const CLICK_SLOP_PX = 6;
+/** The details panel, controlled (shown) by the Flip button. */
+const DETAILS_ID = "binder-card-details";
 
 /** Ids of every card, in binder order (prev/next while inspecting). */
 export function useCardOrder(): string[] {
@@ -128,7 +130,11 @@ export function InspectedCard({ reducedMotion }: { reducedMotion: boolean }) {
 
   useFrame(({ pointer }, delta) => {
     const el = mesh.current;
-    if (!el || !card || !cards) return;
+    if (!cards) return;
+    if (!el || !card) {
+      cards.store.setInspectorMoving(false);
+      return;
+    }
     const m = (anim.current ??= makeAnim());
     const { store, cache } = cards;
     const inspecting = state.inspecting === card.id;
@@ -151,6 +157,16 @@ export function InspectedCard({ reducedMotion }: { reducedMotion: boolean }) {
       m.fade = 1;
     }
     const home = !inspecting && (reducedMotion ? m.fade <= 0 : m.lift.x < 0.004);
+    // Card captures wait while the card is moving (cards/cardsContext.tsx).
+    const flipGoal = inspecting && state.flipped ? Math.PI : 0;
+    store.setInspectorMoving(
+      !home &&
+        (reducedMotion
+          ? m.fade > 0 && m.fade < 1
+          : Math.abs((inspecting ? 1 : 0) - m.lift.x) > 0.005 ||
+            Math.abs(flipGoal - m.flip.x) > 0.01 ||
+            Math.abs(m.lift.v) + Math.abs(m.flip.v) > 0.05),
+    );
     if (home) {
       if (!m.done) {
         m.done = true;
@@ -284,7 +300,13 @@ export function InspectorControls() {
       >
         ←
       </button>
-      <button ref={flipButton} type="button" onClick={() => dispatch({ type: "flip" })}>
+      <button
+        ref={flipButton}
+        type="button"
+        aria-controls={DETAILS_ID}
+        aria-expanded={state.flipped}
+        onClick={() => dispatch({ type: "flip" })}
+      >
         {state.flipped ? "Flip back" : "Flip card"}
       </button>
       <button type="button" onClick={() => dispatch({ type: "release" })}>
@@ -313,7 +335,7 @@ export function CardDetails() {
   const card = state.inspecting && state.flipped ? cardById.get(state.inspecting) : undefined;
   if (!card) return null;
   return (
-    <section className="binder-details" aria-label={`${card.role} details`} tabIndex={0}>
+    <section id={DETAILS_ID} className="binder-details" aria-label={`${card.role} details`} tabIndex={0}>
       <p className="binder-details-meta">
         {card.dates} · {card.location}
       </p>

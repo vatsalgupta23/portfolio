@@ -49,8 +49,6 @@ export function Controls() {
     <>
       <TabButtons />
       <FocusLayer />
-      {/* Outside .binder-controls: its transform would become the panel's containing block. */}
-      <CardDetails />
       <div className="binder-controls">
         {inspecting && <InspectorControls />}
         {!state.open && (
@@ -90,6 +88,8 @@ export function Controls() {
           </button>
         </div>
       </div>
+      {/* After the controls in reading order, but outside .binder-controls: its transform would become the panel's containing block. */}
+      <CardDetails />
     </>
   );
 }

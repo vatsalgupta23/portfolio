@@ -10,13 +10,14 @@ export const SECTION_LABEL: Record<Section, string> = {
 
 /**
  * Live-region text: "Experience, page 2 of 3" (spreads in spread mode, pages
- * in single mode); "Inspecting <role>" / "Showing details" while a card is
+ * in single mode); "Inspecting <role>" / "Showing details for <role>" while a card is
  * out (`roleOf` names it).
  */
 export function statusText(state: BinderState, spreads: Spread[], roleOf?: (cardId: string) => string | undefined): string {
   if (!state.open) return "Binder closed";
   if (state.inspecting !== null) {
-    return state.flipped ? "Showing details" : `Inspecting ${roleOf?.(state.inspecting) ?? "card"}`;
+    const role = roleOf?.(state.inspecting) ?? "card";
+    return state.flipped ? `Showing details for ${role}` : `Inspecting ${role}`;
   }
   const total = state.mode === "spread" ? spreads.length : pagesInOrder(spreads).length;
   const at = Math.min(Math.max(state.index, 0), Math.max(0, total - 1)) + 1;

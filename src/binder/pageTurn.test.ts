@@ -28,7 +28,9 @@ describe("statusText", () => {
     const roleOf = (cardId: string) => [...experience, ...projects].find((c) => c.id === cardId)?.role;
     const inspecting = { ...initialState, open: true, index: 1, inspecting: id };
     expect(statusText(inspecting, spreads, roleOf)).toBe(`Inspecting ${experience[0].role}`);
-    expect(statusText({ ...inspecting, flipped: true }, spreads, roleOf)).toBe("Showing details");
+    expect(statusText({ ...inspecting, flipped: true }, spreads, roleOf)).toBe(
+      `Showing details for ${experience[0].role}`,
+    );
     expect(statusText({ ...inspecting, inspecting: null }, spreads, roleOf)).toBe(
       `Experience, page 2 of ${spreads.length}`,
     );

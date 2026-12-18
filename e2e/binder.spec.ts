@@ -366,10 +366,23 @@ async function pauseSlowWatch(page: Page) {
   });
 }
 
+/** Collects console messages and page errors; `check()` asserts no CSP report and no error. */
+function watchConsole(page: Page) {
+  const messages: string[] = [];
+  const errors: string[] = [];
+  page.on("console", (m) => messages.push(m.text()));
+  page.on("pageerror", (e) => errors.push(e.message));
+  return {
+    check() {
+      expect(messages.filter((m) => /Content[- ]Security[- ]Policy/i.test(m))).toEqual([]);
+      expect(errors).toEqual([]);
+    },
+  };
+}
+
 /**
- * Card tests run with the slow watch paused (above), and get extra time:
- * under SwiftShader a card capture can hold the main thread for seconds, so
- * input waits that long to be handled.
+ * Card tests get extra time: under SwiftShader a card capture can hold the
+ * main thread for seconds, so input waits that long to be handled.
  */
 const CARD_TEST_TIMEOUT = 60_000;
 const cardExpect = expect.configure({ timeout: 15_000 });
@@ -382,40 +395,66 @@ async function openExperience(page: Page) {
   await expect(page.locator("[data-binder-status]")).toHaveText(/^Experience, page \d+ of \d+$/);
 }
 
+/**
+ * Waits until the page has drawn what the last input did, as a user would
+ * before clicking what they see. Under SwiftShader a card capture can hold
+ * the main thread (and frames) for seconds; clicks during it hit the last
+ * drawn scene, as they should.
+ */
+async function drawn(page: Page) {
+  const frames = () => page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+  await frames();
+  await page.waitForTimeout(300); // reduced-motion fades are 200 ms or less
+  await frames();
+}
+
 const cardButton = (page: Page, card: { role: string; org: string }) =>
   page.getByRole("button", { name: `${card.role} at ${card.org}, open card`, exact: true });
 
+/** A card's focus button, once its card has landed on screen (it's hidden until then). */
+async function landedCardButton(page: Page, card: { role: string; org: string }) {
+  const button = cardButton(page, card);
+  await cardExpect(button).toBeVisible({ timeout: 20_000 });
+  return button;
+}
+
 test("a card's focus button inspects, flips and returns it", async ({ page }) => {
   test.setTimeout(CARD_TEST_TIMEOUT);
-  const messages: string[] = [];
-  page.on("console", (m) => messages.push(m.text()));
+  const console_ = watchConsole(page);
   await pauseSlowWatch(page);
   await openExperience(page);
   const status = page.locator("[data-binder-status]");
   const first = experience[0];
 
-  const button = cardButton(page, first);
+  const button = await landedCardButton(page, first);
   await button.focus();
   await cardExpect(button).toBeFocused();
   await page.keyboard.press("Enter");
   await cardExpect(status).toHaveText(`Inspecting ${first.role}`);
+  const flip = page.getByRole("button", { name: "Flip card" });
+  await cardExpect(flip).toBeFocused();
+  await expect(flip).toHaveAttribute("aria-expanded", "false");
   await page.keyboard.press("Enter");
-  await cardExpect(status).toHaveText("Showing details");
+  await cardExpect(status).toHaveText(`Showing details for ${first.role}`);
+  const flipBack = page.getByRole("button", { name: "Flip back" });
+  await expect(flipBack).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(`#${await flipBack.getAttribute("aria-controls")}`)).toBeVisible();
   await page.keyboard.press("Escape");
   await cardExpect(status).toHaveText(/^Experience, page \d+ of \d+$/);
   // Focus goes back to the card it came from.
   await cardExpect(cardButton(page, first)).toBeFocused();
 
   await expectStill3D(page);
-  expect(messages.filter((m) => /Content[- ]Security[- ]Policy/i.test(m))).toEqual([]);
+  console_.check();
 });
 
 test("a flipped card shows its full details in a readable panel", async ({ page }) => {
   test.setTimeout(CARD_TEST_TIMEOUT);
+  const console_ = watchConsole(page);
   await pauseSlowWatch(page);
   await openExperience(page);
   const card = experience.find((c) => c.id === "delta-dental")!;
-  await cardButton(page, card).focus();
+  await (await landedCardButton(page, card)).focus();
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Flip card" }).click();
 
@@ -437,47 +476,75 @@ test("a flipped card shows its full details in a readable panel", async ({ page 
   await page.getByRole("button", { name: "Back to binder" }).click();
   await cardExpect(panel).toHaveCount(0);
   await expectStill3D(page);
+  console_.check();
 });
 
 test("clicking a card inspects it and the page margin still turns the page", async ({ page }) => {
-  test.setTimeout(CARD_TEST_TIMEOUT);
-  // Pages land at once (no turn animation to wait for at SwiftShader's frame rate
-  // while the card textures load); hit-testing is the same.
+  // Waits for every capture in flight before each click (see drawn()).
+  test.setTimeout(90_000);
+  const console_ = watchConsole(page);
+  // No slow-watch pause: card loading must not count as slowness. Pages land
+  // at once (no turn animation to wait for at SwiftShader's frame rate);
+  // hit-testing is the same.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await pauseSlowWatch(page);
   await openExperience(page);
   const status = page.locator("[data-binder-status]");
   const before = (await status.textContent())!;
   const card = experience[0];
   // The hidden focus button sits over the card's projected rect once the page has landed.
-  await expect
-    .poll(async () => (await cardButton(page, card).boundingBox())?.width ?? 0, { timeout: 20_000 })
-    .toBeGreaterThan(20);
-  const box = (await cardButton(page, card).boundingBox())!;
+  const box = (await (await landedCardButton(page, card)).boundingBox())!;
+  expect(box.width).toBeGreaterThan(20);
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await cardExpect(status).toHaveText(`Inspecting ${card.role}`);
+  await drawn(page);
   // Clicking the card again flips it; clicking the dimmed backdrop puts it back.
   await page.mouse.click(page.viewportSize()!.width / 2, page.viewportSize()!.height / 2);
-  await cardExpect(status).toHaveText("Showing details");
+  await cardExpect(status).toHaveText(`Showing details for ${card.role}`);
+  await drawn(page);
   await page.mouse.click(8, page.viewportSize()!.height / 2);
   await cardExpect(status).toHaveText(before);
 
   // Outer margin of the right-hand page (beside its rightmost card): a click there turns the page.
+  await drawn(page);
   const right = projects[1] ?? projects[0];
-  const rbox = (await cardButton(page, right).boundingBox())!;
+  const rbox = (await (await landedCardButton(page, right)).boundingBox())!;
   await page.mouse.click(rbox.x + rbox.width + rbox.width * 0.12, rbox.y + rbox.height / 2);
   await cardExpect(status).not.toHaveText(before);
   await expectStill3D(page);
+  console_.check();
+});
+
+test("dragging across an empty part of a sleeve page turns it", async ({ page }) => {
+  test.setTimeout(CARD_TEST_TIMEOUT);
+  const console_ = watchConsole(page);
+  await pauseSlowWatch(page);
+  await openExperience(page);
+  const status = page.locator("[data-binder-status]");
+  const before = (await status.textContent())!;
+  // The right page holds the projects; below its top-right card the sleeve is empty.
+  test.skip(projects.length > 2, "needs an empty sleeve on the right-hand page");
+  const top = (await (await landedCardButton(page, projects[1] ?? projects[0])).boundingBox())!;
+  const left = (await (await landedCardButton(page, experience[0])).boundingBox())!;
+  const y = top.y + top.height * 1.6;
+  await page.mouse.move(top.x + top.width / 2, y);
+  await page.mouse.down();
+  // Drag the page edge over the spine onto the left page, then let go.
+  await page.mouse.move(left.x + left.width / 2, y, { steps: 6 });
+  await page.mouse.up();
+  await cardExpect(status).not.toHaveText(before);
+  await expectStill3D(page);
+  console_.check();
 });
 
 test("reduced motion inspects and flips cards", async ({ page }) => {
   test.setTimeout(CARD_TEST_TIMEOUT);
+  const console_ = watchConsole(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await pauseSlowWatch(page);
   await openExperience(page);
   const status = page.locator("[data-binder-status]");
   const card = experience[1] ?? experience[0];
-  await cardButton(page, card).focus();
+  await (await landedCardButton(page, card)).focus();
   await page.keyboard.press("Enter");
   await cardExpect(status).toHaveText(`Inspecting ${card.role}`);
   await page.getByRole("button", { name: "Next card" }).click();
@@ -486,4 +553,5 @@ test("reduced motion inspects and flips cards", async ({ page }) => {
   await page.keyboard.press("Escape");
   await cardExpect(status).toHaveText(/^(Experience|Projects), page \d+ of \d+$/);
   await expectStill3D(page);
+  console_.check();
 });

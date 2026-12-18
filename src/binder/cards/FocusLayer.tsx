@@ -50,6 +50,9 @@ export function FocusLayer() {
             ref={(el) => {
               if (!el) return;
               store.buttons.set(id, el);
+              // Its card may already be lying here (e.g. just put back): place it
+              // over the card now, so it's focusable at once and never shown misplaced.
+              store.placeButton?.(el, id);
               return () => {
                 if (store.buttons.get(id) === el) store.buttons.delete(id);
                 store.clearFocused(id);
@@ -98,7 +101,12 @@ class RectSync {
   private readonly place = (button: HTMLButtonElement, id: string) => {
     const { v, ndc, rect, camera } = this;
     const mesh = this.store.slots.get(id);
-    if (!mesh || !camera || !isShown(mesh.parent)) return;
+    // No sleeve for this card yet (its page is still turning in): nothing to point at.
+    if (!mesh) {
+      if (button.style.visibility !== "hidden") button.style.visibility = "hidden";
+      return;
+    }
+    if (!camera || !isShown(mesh.parent)) return;
     mesh.updateWorldMatrix(true, false);
     for (let i = 0; i < 4; i++) {
       v.set(CORNERS[i][0], CORNERS[i][1], 0).applyMatrix4(mesh.matrixWorld).project(camera);
@@ -114,6 +122,7 @@ class RectSync {
       Math.abs(prev.width - rect.width) < 0.5 &&
       Math.abs(prev.height - rect.height) < 0.5
     ) {
+      if (button.style.visibility !== "visible") button.style.visibility = "visible";
       return;
     }
     if (!prev) {
@@ -124,7 +133,12 @@ class RectSync {
     button.style.transform = `translate(${rect.x.toFixed(1)}px, ${rect.y.toFixed(1)}px)`;
     button.style.width = `${rect.width.toFixed(1)}px`;
     button.style.height = `${rect.height.toFixed(1)}px`;
+    // Shown only once it sits over its card.
+    if (button.style.visibility !== "visible") button.style.visibility = "visible";
   };
+
+  /** Places one button now, with the last frame's camera (FocusLayer, on mount). */
+  readonly placeNow = (button: HTMLButtonElement, id: string) => this.place(button, id);
 }
 
 /**
@@ -135,6 +149,10 @@ class RectSync {
 export function FocusSync() {
   const store = useCardStore();
   const [sync] = useState(() => new RectSync(store));
+  useEffect(() => {
+    store.setPlaceButton(sync.placeNow);
+    return () => store.setPlaceButton(null);
+  }, [store, sync]);
   useFrame(({ camera, size }) => sync.run(camera, size.width, size.height));
   return null;
 }

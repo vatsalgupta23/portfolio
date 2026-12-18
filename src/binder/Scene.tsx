@@ -5,7 +5,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, PerformanceMonitor } from "@react-three/drei";
 import { Vector3 } from "three";
 import { Binder } from "./Binder";
-import { CardsProvider } from "./cards/cardsContext";
+import { CardsProvider, useCardStore, type CardStore } from "./cards/cardsContext";
 import { FocusSync } from "./cards/FocusLayer";
 import { InspectedCard } from "./cards/Inspector";
 import { SlowWatch } from "./SlowWatch";
@@ -52,6 +52,22 @@ function CameraRig({ still }: { still: boolean }) {
   return null;
 }
 
+/**
+ * PerformanceMonitor bounds that ignore loading: drei can't skip samples, so
+ * a sampling window that overlapped a card capture gets bounds no average
+ * can cross (no decline, no incline). `bounds` runs once per window.
+ */
+class CaptureGate {
+  private windowStart = performance.now();
+  constructor(private readonly store: CardStore) {}
+  readonly bounds = (): [number, number] => {
+    const since = this.windowStart;
+    this.windowStart = performance.now();
+    return this.store.capturedSince(since) ? [0, Infinity] : [1000 / SLOW_FRAME_MS, Infinity];
+  };
+  readonly busySince = (time: number) => this.store.capturedSince(time);
+}
+
 /** Calls onFirstFrame once the renderer has drawn its first frame. */
 function FirstFrame({ onFirstFrame }: { onFirstFrame: () => void }) {
   const done = useRef(false);
@@ -79,6 +95,8 @@ export default function Scene({
   const [shadows, setShadows] = useState(true);
   const [degraded, setDegraded] = useState(false);
   const canvasEl = useRef<HTMLCanvasElement | null>(null);
+  const store = useCardStore();
+  const [gate] = useState(() => new CaptureGate(store));
 
   // Detach before <Canvas> unmounts: R3F forces a context loss on unmount,
   // which must not be mistaken for a GPU reset.
@@ -103,7 +121,7 @@ export default function Scene({
       }}
     >
       <PerformanceMonitor
-        bounds={() => [1000 / SLOW_FRAME_MS, Infinity]}
+        bounds={gate.bounds}
         onDecline={() => {
           setDpr(1);
           setShadows(false);
@@ -111,7 +129,7 @@ export default function Scene({
         }}
       />
       {/* Still unusably slow once degraded (software rendering): the 2D site takes over. */}
-      {degraded && <SlowWatch onSlow={onTooSlow} />}
+      {degraded && <SlowWatch onSlow={onTooSlow} busySince={gate.busySince} />}
       <color attach="background" args={[DESK.far]} />
       <fog attach="fog" args={[DESK.far, 9, 22]} />
 

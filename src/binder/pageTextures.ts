@@ -30,6 +30,9 @@ export function fontsReady(ms = 3000): Promise<void> {
 const TEX_W = PAGE_TEX.width;
 const TEX_H = PAGE_TEX.height;
 
+/** Card corner radius as a share of its width (the face's 3cqw; geometry.ts CARD.radius). */
+const CARD_CORNER = 0.03;
+
 /** A card's printed art, by id (null while it loads). */
 export type CardArt = (id: string) => CanvasImageSource | null;
 
@@ -97,7 +100,14 @@ function draw(canvas: HTMLCanvasElement, content: PageContent | null, cardArt?: 
       if (id === undefined) continue;
       const image = cardArt?.(id);
       if (image) {
+        // Same rounded corners as the 3D card, so nothing pops when they swap.
+        g.save();
+        g.beginPath();
+        if (typeof g.roundRect === "function") g.roundRect(x, y, cw, ch, cw * CARD_CORNER);
+        else g.rect(x, y, cw, ch);
+        g.clip();
         g.drawImage(image, x, y, cw, ch);
+        g.restore();
       } else {
         g.fillStyle = content.section === "projects" ? PALETTE.accent2 : PALETTE.accent;
         g.globalAlpha = 0.18;

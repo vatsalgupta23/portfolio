@@ -738,6 +738,8 @@ html[data-view="3d"] .binder-stage canvas {
   pointer-events: none;
 }
 .binder-cards button {
+  /* Shown by FocusSync once its card is on screen. */
+  visibility: hidden;
   position: absolute;
   top: 0;
   left: 0;
@@ -833,6 +835,23 @@ html[data-view="3d"] .binder-stage canvas {
 .binder-details:focus-visible {
   outline: 3px solid #f3d36b;
   outline-offset: 2px;
+}
+/* Landscape phones: too short for a centred panel; run it from below the text
+   bar to the bottom, and keep the card controls under the card (left). */
+@media (max-height: 560px) and (min-aspect-ratio: 1/1) {
+  .binder-details {
+    top: 3.4rem;
+    bottom: 0.75rem;
+    right: 0.75rem;
+    width: min(26rem, 40vw);
+    max-height: none;
+    transform: none;
+    padding: 0.9rem 1.1rem;
+  }
+  body:has(.binder-details) .binder-controls {
+    left: 29%;
+    max-width: 54vw;
+  }
 }
 @media (max-width: 480px) {
   .binder-inspect button {

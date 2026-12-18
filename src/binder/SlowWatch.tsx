@@ -10,9 +10,17 @@ export const SLOW_WINDOW_MS = 5_000;
 /**
  * Mounted once quality is already degraded (DPR 1, no shadows). Calls onSlow
  * if a whole window still averages under SLOW_FALLBACK_FPS. Paused while the
- * tab is hidden and for 2 s after it's visible again.
+ * tab is hidden and for 2 s after it's visible again. Frames that overlapped
+ * a card capture (`busySince(previous frame time)`) are not counted.
  */
-export function SlowWatch({ onSlow }: { onSlow: () => void }) {
+export function SlowWatch({
+  onSlow,
+  busySince = () => false,
+}: {
+  onSlow: () => void;
+  busySince?: (time: number) => boolean;
+}) {
+  const lastFrame = useRef(-Infinity);
   const [watch] = useState(() => createSlowWatch({ windowMs: SLOW_WINDOW_MS, minFps: SLOW_FALLBACK_FPS }));
   const done = useRef(false);
 
@@ -24,7 +32,10 @@ export function SlowWatch({ onSlow }: { onSlow: () => void }) {
   }, [watch]);
 
   useFrame(() => {
-    if (done.current || watch.tick(performance.now()) !== "slow") return;
+    const now = performance.now();
+    const busy = busySince(lastFrame.current);
+    lastFrame.current = now;
+    if (done.current || watch.tick(now, busy) !== "slow") return;
     done.current = true;
     console.warn("3D view is too slow on this device, showing the 2D site instead.");
     onSlow();

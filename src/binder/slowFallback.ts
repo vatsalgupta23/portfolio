@@ -14,7 +14,11 @@ export const SLOW_FALLBACK_FPS = 24;
  * Never judges a hidden tab (browsers throttle its rAF): `setHidden(true)`
  * pauses, and after `setHidden(false)` it waits `resumeMs` before measuring
  * again. A gap over `pauseMs` between frames (rAF stopped) also restarts the
- * window. `tick(now)` runs once per frame and never allocates.
+ * window. `tick(now, busy)` runs once per frame and never allocates.
+ *
+ * Loading is not slowness: a frame that overlapped a card capture
+ * (`busy`), and the frame after it, are never counted. They restart the
+ * window, so a verdict always comes from a whole window of ordinary frames.
  */
 export function createSlowWatch({
   windowMs,
@@ -32,6 +36,8 @@ export function createSlowWatch({
   let frames = 0;
   let hidden = false;
   let resumeAt = -Infinity;
+  /** Frames still to skip after a capture. */
+  let settle = 0;
 
   const restart = (now: number) => {
     start = last = now;
@@ -45,7 +51,12 @@ export function createSlowWatch({
       if (!isHidden) resumeAt = now + resumeMs;
       start = -1;
     },
-    tick(now: number): "measuring" | "slow" | "ok" {
+    tick(now: number, busy = false): "measuring" | "slow" | "ok" {
+      if (busy || settle > 0) {
+        settle = busy ? 1 : settle - 1;
+        start = -1;
+        return "measuring";
+      }
       if (hidden || now < resumeAt || start < 0 || now - last > pauseMs) {
         restart(now);
         if (hidden || now < resumeAt) start = -1;

@@ -58,7 +58,8 @@ export function ClassicSite({ enhance = false }: { enhance?: boolean }) {
         </nav>
       </header>
 
-      <main id="top">
+      {/* tabIndex -1: focus lands here when the 3D view falls back (BinderMount). */}
+      <main id="top" tabIndex={-1} className="outline-none">
         <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 pt-14 pb-10 sm:px-6 md:pt-20 lg:grid-cols-[1fr_440px] lg:gap-16">
           <div className="max-w-xl">
             <h1 className="font-serif text-5xl leading-[1.02] font-semibold tracking-tight sm:text-6xl">

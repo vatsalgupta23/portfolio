@@ -6,6 +6,11 @@ export default defineConfig({
   // SwiftShader renders WebGL on the CPU with every core; more than two
   // parallel 3D pages starve the Next server and page loads time out.
   workers: 2,
+  // Time budget for tests that need the 3D view: SwiftShader draws the scene
+  // at ~2–6 fps, below the binder's 24 fps floor, so (like any software
+  // renderer) it falls back to the 2D site ~16–19 s after navigation
+  // (src/binder/SlowWatch.tsx). Keep each 3D test well under ~10 s; every one
+  // ends with expectStill3D() so a cut-off fails loudly.
   reporter: process.env.CI ? "github" : "list",
   use: { baseURL: "http://localhost:3000" },
   projects: [

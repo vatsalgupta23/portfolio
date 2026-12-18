@@ -105,7 +105,21 @@ function useCoverTexture() {
 }
 
 type View = { shown: number; dir: 0 | 1 | -1; mode: Mode };
-type Drag = { side: Side; startX: number; active: boolean; t: number };
+type Drag = {
+  /** The page pressed. */
+  side: Side;
+  startX: number;
+  /** Pressed on the outer half (a click there turns the page). */
+  outer: boolean;
+  canNext: boolean;
+  canPrev: boolean;
+  /** Set once the pointer has travelled: which way it turns, and how. */
+  dir: 0 | 1 | -1;
+  /** "edge": the page edge follows the pointer; "swipe": single-mode back-swipe, by distance. */
+  kind: "edge" | "swipe";
+  active: boolean;
+  t: number;
+};
 
 /** x where a pointer ray meets the page plane, in binder space. */
 function rayX(ray: Ray, groupX: number): number {
@@ -135,7 +149,13 @@ export function Binder({
   useEffect(() => {
     pending.current = false;
   }, [view]);
-  useEffect(() => () => disposePageTextures(), []);
+  useEffect(
+    () => () => {
+      disposePageTextures();
+      document.body.style.cursor = "";
+    },
+    [],
+  );
 
   const group = useRef<Group>(null);
   const hinge = useRef<Group>(null);
@@ -210,15 +230,19 @@ export function Binder({
     leafTurn.current = t.x;
   });
 
-  // Drag a page by its outer half; a press that doesn't travel is a click and turns it.
+  // Drag a page by its outer half (the edge follows the pointer); in single
+  // mode a rightward swipe on the visible page turns back. A press that
+  // doesn't travel is a click: on the outer half it turns the page.
   const pageDown = (side: Side, e: ThreeEvent<PointerEvent>) => {
     if (!state.open || view.dir !== 0 || state.index !== view.shown) return;
     const x = e.point.x - (group.current?.position.x ?? 0);
-    if (side === "right" ? x < PAGE.width / 2 : x > -PAGE.width / 2) return;
-    if (side === "right" ? state.index >= lastIndex : state.index <= 0) return;
+    const outer = side === "right" ? x >= PAGE.width / 2 : x <= -PAGE.width / 2;
+    const canNext = side === "right" && outer && state.index < lastIndex;
+    const canPrev = state.index > 0 && (side === "left" ? outer : view.mode === "single");
+    if (!canNext && !canPrev) return;
     e.stopPropagation();
     (e.target as Element).setPointerCapture(e.pointerId);
-    drag.current = { side, startX: x, active: false, t: 0 };
+    drag.current = { side, startX: x, outer, canNext, canPrev, dir: 0, kind: "edge", active: false, t: 0 };
   };
   const onRightDown = (e: ThreeEvent<PointerEvent>) => pageDown("right", e);
   const onLeftDown = (e: ThreeEvent<PointerEvent>) => pageDown("left", e);
@@ -226,21 +250,38 @@ export function Binder({
     const d = drag.current;
     if (!d) return;
     const x = rayX(e.ray, group.current?.position.x ?? 0);
+    const dx = x - d.startX;
     if (!d.active) {
-      if (reducedMotion || Math.abs(x - d.startX) < DRAG_SLOP) return;
+      if (reducedMotion || Math.abs(dx) < DRAG_SLOP) return;
+      if (dx < 0 && d.canNext) {
+        d.dir = 1;
+        d.kind = "edge";
+      } else if (dx > 0 && d.canPrev) {
+        d.dir = -1;
+        d.kind = d.side === "left" ? "edge" : "swipe";
+      } else return;
       d.active = true;
       turn.current.x = turn.current.v = 0;
-      update({ ...view, dir: d.side === "right" ? 1 : -1 });
+      update({ ...view, dir: d.dir });
     }
-    d.t = dragTurn(x, PAGE.width, d.side);
+    d.t =
+      d.kind === "swipe"
+        ? Math.min(1, Math.max(0, dx / (1.2 * PAGE.width)))
+        : dragTurn(x, PAGE.width, d.dir === 1 ? "right" : "left");
   };
   const onPageUp = (e: ThreeEvent<PointerEvent>) => {
     const d = drag.current;
     if (!d) return;
     drag.current = null;
     (e.target as Element).releasePointerCapture?.(e.pointerId);
-    // Released past halfway (or a plain click) completes the turn; otherwise it springs back.
-    if (!d.active || d.t > 0.5) dispatch({ type: d.side === "right" ? "next" : "prev" });
+    if (!d.active) {
+      // A click on the outer half turns that page.
+      if (d.outer && d.side === "right" && d.canNext) dispatch({ type: "next" });
+      else if (d.outer && d.side === "left" && d.canPrev) dispatch({ type: "prev" });
+      return;
+    }
+    // Released past halfway completes the turn; otherwise it springs back.
+    if (d.t > 0.5) dispatch({ type: d.dir === 1 ? "next" : "prev" });
   };
   const onPageCancel = () => {
     drag.current = null;
@@ -325,16 +366,17 @@ export function Binder({
         renderPage={renderPage}
       />
       <Page content={right} side="right" turning={0} y={PIVOT + 0.002} fade={reducedMotion} renderPage={renderPage} />
-      {plan && (
-        <Page
-          content={plan.leaf.front}
-          back={plan.leaf.back}
-          side={plan.leaf.side}
-          turning={getLeafTurn}
-          y={PIVOT + 0.006}
-          renderPage={renderPage}
-        />
-      )}
+      {/* The turning leaf stays mounted (no geometry/material upload or shader
+          compile mid-turn); it's shown and given its pages when a turn starts. */}
+      <Page
+        content={plan?.leaf.front ?? null}
+        back={plan?.leaf.back ?? null}
+        side={plan?.leaf.side ?? "right"}
+        turning={getLeafTurn}
+        y={PIVOT + 0.006}
+        visible={plan !== null}
+        renderPage={renderPage}
+      />
 
       {/* Invisible hit areas for pressing and dragging pages. */}
       <mesh position={[PAGE.width / 2, PIVOT + 0.01, 0]} rotation-x={-Math.PI / 2} 
@@ -356,7 +398,8 @@ export function Binder({
         <meshBasicMaterial visible={false} />
       </mesh>
 
-      <Tabs edge={COVER.width} y={COVER.thickness + BLOCK * 0.6} />
+      {/* Phones (single mode) use the HTML tab bar instead; 3D tabs would sit at the screen edge. */}
+      {view.mode === "spread" && <Tabs edge={COVER.width} y={COVER.thickness + BLOCK * 0.6} />}
     </group>
   );
 }

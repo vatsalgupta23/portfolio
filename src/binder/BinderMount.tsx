@@ -79,6 +79,22 @@ export function BinderMount() {
     return classic ? removeFromTabOrder(classic) : undefined;
   }, [active]);
 
+  // After a fallback the binder controls and text bar are gone; if focus
+  // went with them, put it at the start of the 2D site's content.
+  const wasActive = useRef(false);
+  useEffect(() => {
+    if (active) {
+      wasActive.current = true;
+      return;
+    }
+    if (!wasActive.current || !fellBack) return;
+    wasActive.current = false;
+    // The text bar is hidden in the 2D view too, so focus there counts as lost.
+    const focused = document.activeElement;
+    if (focused && focused !== document.body && focused.isConnected && !focused.closest(".binder-bar")) return;
+    document.querySelector<HTMLElement>("[data-classic] main")?.focus({ preventScroll: true });
+  }, [active]);
+
   // The 3D view only counts once the scene has drawn a frame.
   useEffect(() => {
     if (!active || drewFrame.current) return;

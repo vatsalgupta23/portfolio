@@ -98,6 +98,8 @@ export type PageProps = {
   fade?: boolean;
   /** Height of the spine pivot. */
   y?: number;
+  /** Hidden pages stay mounted (the turning leaf between turns). */
+  visible?: boolean;
 };
 
 type Uniforms = Record<string, IUniform>;
@@ -123,7 +125,7 @@ function makeUniforms(): Uniforms {
  * shader, so a page turn is just a uniform change (no per-frame allocation,
  * one draw call per page).
  */
-export function Page({ content, back = null, side, turning, renderPage, curl = CURL, fade = false, y = 0 }: PageProps) {
+export function Page({ content, back = null, side, turning, renderPage, curl = CURL, fade = false, y = 0, visible = true }: PageProps) {
   const mesh = useRef<Mesh<PlaneGeometry, ShaderMaterial>>(null);
   const [uniforms] = useState(makeUniforms);
   const fading = useRef(false);
@@ -163,7 +165,7 @@ export function Page({ content, back = null, side, turning, renderPage, curl = C
   });
 
   return (
-    <mesh ref={mesh} position-y={y} frustumCulled={false}>
+    <mesh ref={mesh} position-y={y} visible={visible} frustumCulled={false}>
       <planeGeometry args={[PAGE.width, PAGE.height, SEGMENTS, 1]} />
       <shaderMaterial
         vertexShader={vertexShader}

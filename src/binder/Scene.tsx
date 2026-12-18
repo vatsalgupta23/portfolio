@@ -107,8 +107,8 @@ export default function Scene({
           setDegraded(true);
         }}
       />
-      {/* Still under the bound once degraded: the 2D site takes over. */}
-      {degraded && <SlowWatch minFps={1000 / SLOW_FRAME_MS} onSlow={onTooSlow} />}
+      {/* Still unusably slow once degraded (software rendering): the 2D site takes over. */}
+      {degraded && <SlowWatch onSlow={onTooSlow} />}
       <color attach="background" args={[DESK.far]} />
       <fog attach="fog" args={[DESK.far, 9, 22]} />
 

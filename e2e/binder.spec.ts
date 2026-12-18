@@ -92,6 +92,8 @@ test("losing the WebGL context brings the 2D site back", async ({ page }) => {
   await expect(page.locator("canvas")).toHaveCount(1, { timeout: 10_000 });
   await expect(page.locator("[data-poster]")).toHaveAttribute("data-hidden", "true", { timeout: 10_000 });
 
+  // Focus a binder control: it disappears with the 3D view, so focus must move to the 2D site.
+  await page.getByRole("button", { name: "Next page" }).focus();
   await page.evaluate(() => {
     const gl = document.querySelector("canvas")!.getContext("webgl2");
     gl!.getExtension("WEBGL_lose_context")!.loseContext();
@@ -99,6 +101,7 @@ test("losing the WebGL context brings the 2D site back", async ({ page }) => {
 
   await expect(page.locator("html")).not.toHaveAttribute("data-view", /.*/);
   await expectClassicShown(page);
+  await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest("[data-classic]"))).toBe(true);
 });
 
 /**
@@ -168,6 +171,21 @@ test("client navigation to / enters the 3D view", async ({ page }) => {
   await expect(page.locator("canvas")).toHaveCount(1, { timeout: 10_000 });
 });
 
+/**
+ * Activates a section tab through its HTML mirror. On desktop the mirrors are
+ * visually hidden (the 3D tabs are what's seen), so use them like a keyboard user.
+ */
+async function pressTab(page: Page, name: string) {
+  const tab = page.getByRole("navigation", { name: "Binder sections" }).getByRole("button", { name });
+  await tab.focus();
+  await page.keyboard.press("Enter");
+}
+
+/** Every 3D test ends by checking the 3D view is still up (nothing fell back mid-test). */
+async function expectStill3D(page: Page) {
+  await expect(page.locator("html")).toHaveAttribute("data-view", "3d");
+}
+
 /** Waits until the scene has drawn and the binder's HTML controls are up. */
 async function open3D(page: Page) {
   await page.goto("/");
@@ -191,11 +209,10 @@ test("binder controls open, turn and jump between sections", async ({ page }) =>
   await page.keyboard.press("ArrowRight");
   await expect(status).toHaveText(/^Experience, page 2 of \d+$/);
 
-  const sections = page.getByRole("navigation", { name: "Binder sections" });
-  await sections.getByRole("button", { name: "Projects" }).click();
+  await pressTab(page, "Projects");
   await expect(status).toHaveText(/^Projects, page \d+ of \d+$/);
 
-  await sections.getByRole("button", { name: "About" }).click();
+  await pressTab(page, "About");
   await expect(status).toHaveText(/^About, page 1 of \d+$/);
   await page.keyboard.press("ArrowLeft");
   await expect(status).toHaveText(/^About, page 1 of \d+$/);
@@ -207,7 +224,7 @@ test("binder controls open, turn and jump between sections", async ({ page }) =>
   await expect(status).toHaveText(/^About, page 1 of \d+$/);
 
   // Still in the 3D view, and nothing tripped the CSP.
-  await expect(page.locator("html")).toHaveAttribute("data-view", "3d");
+  await expectStill3D(page);
   expect(messages.filter((m) => /Content[- ]Security[- ]Policy/i.test(m))).toEqual([]);
 });
 
@@ -220,6 +237,7 @@ test("binder tabs only exist for sections with pages", async ({ page }) => {
   if (projects.length) expected.push("Projects");
   expected.push("Contact");
   expect(names).toEqual(expected);
+  await expectStill3D(page);
 });
 
 test("keyboard focus only lands on visible elements in the 3D view", async ({ page }) => {
@@ -234,6 +252,7 @@ test("keyboard focus only lands on visible elements in the 3D view", async ({ pa
       const r = el.getBoundingClientRect();
       return {
         id: `${el.tagName} ${el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 40)}`,
+        shown: el.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
         x: r.x,
         y: r.y,
         w: r.width,
@@ -242,6 +261,7 @@ test("keyboard focus only lands on visible elements in the 3D view", async ({ pa
     });
     if (!focused) continue; // wrapped past the end of the document
     seen.add(focused.id);
+    expect(focused.shown, focused.id).toBe(true);
     expect(focused.w, focused.id).toBeGreaterThan(1);
     expect(focused.h, focused.id).toBeGreaterThan(1);
     expect(focused.x, focused.id).toBeGreaterThanOrEqual(0);
@@ -251,13 +271,16 @@ test("keyboard focus only lands on visible elements in the 3D view", async ({ pa
   }
   expect([...seen]).toContain("BUTTON Open binder");
   expect([...seen]).toContain("A Email");
+  expect([...seen]).toContain("BUTTON Projects");
+  await expectStill3D(page);
 
   // Falling back restores the 2D site's own tab order.
   await page.evaluate(() => {
     document.querySelector("canvas")!.getContext("webgl2")!.getExtension("WEBGL_lose_context")!.loseContext();
   });
   await expect(page.locator("html")).not.toHaveAttribute("data-view", /.*/);
-  await expect(page.locator("[data-classic] [tabindex='-1']")).toHaveCount(0);
+  await expect(page.locator("[data-binder-tabindex]")).toHaveCount(0);
+  await expect(page.locator("[data-classic] :is(a, button)[tabindex]")).toHaveCount(0);
 });
 
 test("reduced motion still turns pages", async ({ page }) => {
@@ -268,6 +291,7 @@ test("reduced motion still turns pages", async ({ page }) => {
   await expect(status).toHaveText(/^About, page 1 of \d+$/);
   await page.keyboard.press("ArrowRight");
   await expect(status).toHaveText(/^Experience, page 2 of \d+$/);
+  await expectStill3D(page);
 });
 
 test("a portrait phone shows one page at a time", async ({ page }) => {
@@ -280,6 +304,52 @@ test("a portrait phone shows one page at a time", async ({ page }) => {
   await page.getByRole("button", { name: "Next page" }).click();
   // Single-page mode: the second page is Skills, still the About section.
   await expect(status).toHaveText(`About, page 2 of ${total}`);
+  // Phones: the HTML tab bar is the visible tab control.
   await page.getByRole("navigation", { name: "Binder sections" }).getByRole("button", { name: "Projects" }).click();
   await expect(status).toHaveText(/^Projects, page \d+ of \d+$/);
+  await expectStill3D(page);
+});
+
+test("opening the binder keeps keyboard focus on a binder control", async ({ page }) => {
+  await open3D(page);
+  const prev = page.getByRole("button", { name: "Previous page" });
+  const next = page.getByRole("button", { name: "Next page" });
+  // Closed: both arrows are marked unavailable (but stay focusable).
+  await expect(prev).toHaveAttribute("aria-disabled", "true");
+  await expect(next).toHaveAttribute("aria-disabled", "true");
+
+  await page.getByRole("button", { name: "Open binder" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Open binder" })).toHaveCount(0);
+  await expect(next).toBeFocused();
+  await expect(next).toHaveAttribute("aria-disabled", "false");
+  await expect(prev).toHaveAttribute("aria-disabled", "true");
+
+  // At the last spread Next is unavailable but keeps focus.
+  await pressTab(page, "Contact");
+  await next.focus();
+  await expect(next).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Enter");
+  await expect(next).toBeFocused();
+  await expectStill3D(page);
+});
+
+test("a device too slow for the scene even degraded falls back to the 2D site", async ({ page }) => {
+  test.setTimeout(90_000);
+  const warnings: string[] = [];
+  page.on("console", (m) => m.type() === "warning" && warnings.push(m.text()));
+  await open3D(page);
+  await page.getByRole("button", { name: "Next page" }).focus();
+
+  // Real slowness: throttle the CPU so the scene can't keep 24 fps.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 20 });
+
+  // PerformanceMonitor degrades first (2.5 s windows), then SlowWatch measures 5 s.
+  await expect(page.locator("html")).not.toHaveAttribute("data-view", /.*/, { timeout: 60_000 });
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  expect(warnings.some((w) => /too slow/.test(w))).toBe(true);
+  await expect(page.locator("canvas")).toHaveCount(0);
+  await expectClassicShown(page);
+  await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest("[data-classic]"))).toBe(true);
 });

@@ -91,6 +91,12 @@ export function Tabs({ edge, y }: { edge: number; y: number }) {
   const { state, spreads } = useBinder();
   const sections = useMemo(() => sectionsWithPages(spreads), [spreads]);
   const active = state.open ? currentSection(state, spreads) : null;
+  useEffect(
+    () => () => {
+      document.body.style.cursor = "";
+    },
+    [],
+  );
   const span = sections.length * TAB.h + (sections.length - 1) * TAB.gap;
   return (
     <group>

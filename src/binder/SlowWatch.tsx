@@ -1,22 +1,30 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
-import { createSlowWatch } from "./slowFallback";
+import { createSlowWatch, SLOW_FALLBACK_FPS } from "./slowFallback";
 
-/**
- * Measuring window after quality has been lowered. SwiftShader (the software
- * renderer in CI) runs the scene at ~6–10 fps, so this also bounds how long a
- * 3D e2e test may take: see the task report for the tuning.
- */
+/** Measuring window once quality has been lowered. */
 export const SLOW_WINDOW_MS = 5_000;
 
-/** Mounted once quality is already degraded; calls onSlow if a whole window is still too slow. */
-export function SlowWatch({ minFps, onSlow }: { minFps: number; onSlow: () => void }) {
-  const [tick] = useState(() => createSlowWatch({ windowMs: SLOW_WINDOW_MS, minFps }));
+/**
+ * Mounted once quality is already degraded (DPR 1, no shadows). Calls onSlow
+ * if a whole window still averages under SLOW_FALLBACK_FPS. Paused while the
+ * tab is hidden and for 2 s after it's visible again.
+ */
+export function SlowWatch({ onSlow }: { onSlow: () => void }) {
+  const [watch] = useState(() => createSlowWatch({ windowMs: SLOW_WINDOW_MS, minFps: SLOW_FALLBACK_FPS }));
   const done = useRef(false);
+
+  useEffect(() => {
+    const onVisibility = () => watch.setHidden(document.hidden, performance.now());
+    onVisibility();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [watch]);
+
   useFrame(() => {
-    if (done.current || tick(performance.now()) !== "slow") return;
+    if (done.current || watch.tick(performance.now()) !== "slow") return;
     done.current = true;
     console.warn("3D view is too slow on this device, showing the 2D site instead.");
     onSlow();

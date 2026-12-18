@@ -400,6 +400,114 @@ a.ink-link:hover {
   opacity: calc(var(--hover) * 0.5);
 }
 
+/* ---------- flat cards for 3D textures (src/binder/cards) ---------- */
+.tc-static {
+  transform: none;
+  box-shadow: none;
+  cursor: default;
+  will-change: auto;
+}
+
+/* Card back: fixed at the rasterized size (300 x 419 CSS px). */
+.cb {
+  --cb-size: 14px;
+  width: 300px;
+  height: 419px;
+  aspect-ratio: auto;
+}
+.cb-inner {
+  gap: 2cqw;
+}
+.cb-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 2cqw;
+}
+.cb-titles {
+  flex: 1;
+  min-width: 0;
+}
+.cb-role {
+  font-family: var(--font-card), sans-serif;
+  font-size: 5.2cqw;
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.cb-org {
+  margin-top: 0.6cqw;
+  font-size: 3.6cqw;
+  font-weight: 600;
+  color: #2d3140;
+}
+.cb-meta {
+  font-family: var(--font-mono-face), monospace;
+  font-size: 3cqw;
+  color: #4b5163;
+  padding-bottom: 1.4cqw;
+  border-bottom: 0.3cqw solid rgba(0, 0, 0, 0.18);
+}
+.cb-bullets {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45em;
+  font-size: var(--cb-size);
+  line-height: 1.32;
+  color: #1f2230;
+}
+.cb-bullets li {
+  position: relative;
+  flex: none;
+  padding-left: 0.95em;
+  /* Clamped only once fitCardBack sets --cb-lines (unset var = no clamp). */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--cb-lines);
+  overflow: hidden;
+}
+.cb-bullets li::before {
+  content: "";
+  position: absolute;
+  left: 0.2em;
+  top: 0.52em;
+  width: 0.34em;
+  height: 0.34em;
+  border-radius: 50%;
+  background: var(--type-dark);
+}
+/* Only on backs whose bullets were shortened (fitCardBack sets data-clamped). */
+.cb-more {
+  display: none;
+  margin-top: -0.6cqw;
+  font-size: 3.2cqw;
+  font-style: italic;
+  font-weight: 600;
+  text-align: right;
+  color: var(--type-dark);
+}
+.cb[data-clamped="true"] .cb-more {
+  display: block;
+}
+.cb-stack {
+  font-family: var(--font-mono-face), monospace;
+  font-size: 2.9cqw;
+  line-height: 1.35;
+  color: #3a3f4e;
+  padding-top: 1.4cqw;
+  border-top: 0.3cqw solid rgba(0, 0, 0, 0.18);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -423,4 +531,445 @@ a.ink-link:hover {
 }
 .anim-fade {
   animation: fade-in 0.25s ease-out;
+}
+
+/* ============================================================
+   3D view switch
+   html[data-view="3d"] is set before first paint by the <head> script
+   (src/app/view-script.ts) and removed on any 3D failure. Without it, the
+   page is the plain 2D site and none of the binder chrome shows.
+   ============================================================ */
+
+.binder-poster,
+.binder-bar,
+.binder-stage {
+  display: none;
+}
+
+/* The 2D site stays readable to screen readers, only visually hidden. */
+html[data-view="3d"] [data-classic][data-enhance] {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+html[data-view="3d"]:has([data-enhance]),
+html[data-view="3d"]:has([data-enhance]) body {
+  overflow: hidden;
+  height: 100%;
+}
+
+html[data-view="3d"] .binder-stage {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: #3b2a1e;
+}
+
+html[data-view="3d"] .binder-poster {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: #3b2a1e;
+  transition: opacity 0.6s ease-out;
+}
+.binder-poster[data-hidden="true"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+html[data-view="3d"] .binder-bar {
+  display: flex;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 1.1rem;
+  padding: 0.9rem 1.1rem;
+  color: #f3ead8;
+  font-size: 0.9rem;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+.binder-bar span {
+  font-size: 1.05rem;
+  margin-right: 0.4rem;
+}
+.binder-bar a {
+  font-family: var(--font-mono-face), monospace;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  text-decoration-color: rgba(243, 234, 216, 0.45);
+}
+.binder-bar a:hover,
+.binder-bar a:focus-visible {
+  text-decoration-color: currentColor;
+}
+
+/* Drags and swipes on the binder must not be taken over by scrolling or zoom. */
+html[data-view="3d"] .binder-stage canvas {
+  touch-action: none;
+}
+
+/* Binder controls over the canvas (only rendered in the 3D view). */
+.binder-tabs,
+.binder-controls {
+  position: fixed;
+  z-index: 2;
+  font-family: var(--font-mono-face), monospace;
+  font-size: 0.85rem;
+}
+.binder-tabs {
+  top: 50%;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  transform: translateY(-50%);
+}
+.binder-tabs button {
+  min-width: 7.5rem;
+  padding: 0.5rem 0.9rem 0.5rem 0.8rem;
+  border-radius: 0.4rem 0 0 0.4rem;
+  border-left: 0.35rem solid var(--tab, var(--accent));
+  background: var(--surface);
+  color: var(--foreground);
+  text-align: left;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s, background-color 0.15s;
+}
+.binder-tabs button[aria-current="true"] {
+  background: var(--tab, var(--accent));
+  color: var(--surface);
+  transform: translateX(-0.35rem);
+}
+/* Desktop: the 3D tabs are the visible ones; their HTML mirrors stay
+   visually hidden (still read and focusable) and show as a pill on focus. */
+@media (min-width: 768px), (orientation: landscape) {
+  .binder-tabs button:not(:focus) {
+    position: absolute;
+    width: 1px;
+    min-width: 0;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+  .binder-tabs button:focus {
+    border-radius: 999px;
+    border-left: 0;
+    padding: 0.45rem 1rem;
+    margin-right: 1rem;
+    transform: none;
+    box-shadow: 0 0 0 0.3rem var(--tab, var(--accent)), 0 4px 14px rgba(0, 0, 0, 0.35);
+  }
+}
+.binder-controls {
+  bottom: 1.1rem;
+  left: 50%;
+  /* left: 50% would otherwise cap the shrink-to-fit width at half the viewport. */
+  width: max-content;
+  max-width: calc(100vw - 1rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+  transform: translateX(-50%);
+}
+.binder-open {
+  padding: 0.6rem 1.6rem;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--foreground);
+  font-family: var(--font-serif), serif;
+  font-size: 1.05rem;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.binder-arrows {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: #f3ead8;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+.binder-arrows p {
+  min-width: 13rem;
+  text-align: center;
+}
+.binder-arrows button {
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 999px;
+  background: rgba(248, 245, 238, 0.14);
+  border: 1px solid rgba(243, 234, 216, 0.45);
+  color: #f3ead8;
+  font-size: 1.1rem;
+}
+.binder-arrows button[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+.binder-arrows button:not([aria-disabled="true"]):hover,
+.binder-open:hover {
+  filter: brightness(1.08);
+}
+/* Hidden focus buttons over the 3D cards (src/binder/cards/FocusLayer.tsx):
+   positioned every frame over each card, invisible (the focus ring is drawn
+   in 3D), and transparent to the pointer so the canvas gets clicks and drags. */
+.binder-cards {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.binder-cards button {
+  /* Shown by FocusSync once its card is on screen. */
+  visibility: hidden;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  pointer-events: none;
+  outline: none;
+}
+
+/* Mirrors of the links printed on the open pages (src/binder/pages/LinkMirrors.tsx):
+   kept over the printed link every frame, transparent to the pointer (the 3D
+   hotspot takes clicks), and drawn only as a focus outline. */
+.binder-links {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.binder-links a {
+  /* Shown by LinkSync once its page lies open. */
+  visibility: hidden;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  border-radius: 0.35rem;
+  color: transparent;
+  font-size: 1px;
+  white-space: nowrap;
+  pointer-events: none;
+  outline: none;
+}
+.binder-links a:focus {
+  outline: 3px solid #f3d36b;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px rgba(29, 26, 21, 0.35);
+}
+
+/* Inspected card: its controls sit above the page arrows. */
+.binder-inspect {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.binder-inspect button,
+.binder-inspect a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.4rem;
+  height: 2.4rem;
+  padding: 0 1rem;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.binder-inspect button[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+.binder-inspect a {
+  font-family: var(--font-mono-face), monospace;
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+.binder-inspect button:not([aria-disabled="true"]):hover,
+.binder-inspect a:hover {
+  filter: brightness(1.06);
+}
+
+/* A flipped card's full details, beside the card (below it on portrait screens). */
+.binder-details {
+  position: fixed;
+  z-index: 2;
+  top: 50%;
+  right: 2rem;
+  width: min(28rem, 38vw);
+  max-height: calc(100vh - 15rem);
+  overflow-y: auto;
+  transform: translateY(-50%);
+  padding: 1.3rem 1.5rem 1.4rem;
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--foreground);
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.45);
+  user-select: text;
+  cursor: auto;
+}
+.binder-details h2 {
+  margin-top: 0.35rem;
+  font-family: var(--font-serif), serif;
+  font-size: 1.45rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.binder-details-meta,
+.binder-details-stack {
+  font-family: var(--font-mono-face), monospace;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.binder-details-org {
+  margin-top: 0.2rem;
+  color: var(--muted);
+}
+.binder-details ul {
+  margin-top: 1rem;
+  padding-left: 1.15rem;
+  list-style: disc;
+}
+.binder-details li + li {
+  margin-top: 0.6rem;
+}
+.binder-details li::marker {
+  color: var(--muted);
+}
+.binder-details-stack {
+  margin-top: 1rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--line);
+  line-height: 1.5;
+}
+.binder-details-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.4rem;
+  margin-top: 0.8rem;
+  font-family: var(--font-mono-face), monospace;
+  font-size: 0.85rem;
+}
+.binder-details-links a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.binder-details-links a:focus-visible {
+  outline: 3px solid #f3d36b;
+  outline-offset: 2px;
+}
+.binder-details:focus-visible {
+  outline: 3px solid #f3d36b;
+  outline-offset: 2px;
+}
+/* Landscape phones: too short for a centred panel; run it from below the text
+   bar to the bottom, and keep the card controls under the card (left). */
+@media (max-height: 560px) and (min-aspect-ratio: 1/1) {
+  .binder-details {
+    top: 3.4rem;
+    bottom: 0.75rem;
+    right: 0.75rem;
+    width: min(26rem, 40vw);
+    max-height: none;
+    transform: none;
+    padding: 0.9rem 1.1rem;
+  }
+  body:has(.binder-details) .binder-controls {
+    left: 29%;
+    max-width: 54vw;
+  }
+}
+@media (max-width: 480px) {
+  .binder-inspect button,
+  .binder-inspect a {
+    padding: 0 0.75rem;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .binder-details {
+    top: 47vh;
+    right: 0.75rem;
+    bottom: 7.4rem;
+    left: 0.75rem;
+    width: auto;
+    max-height: none;
+    transform: none;
+    padding: 1rem 1.1rem;
+  }
+}
+
+.binder-tabs button:focus-visible,
+.binder-controls button:focus-visible,
+.binder-controls a:focus-visible,
+.binder-bar a:focus-visible {
+  outline: 3px solid #f3d36b;
+  outline-offset: 2px;
+}
+@media (max-width: 767px) and (orientation: portrait) {
+  /* Phones: tabs become a bottom bar above the arrows. */
+  .binder-tabs {
+    top: auto;
+    bottom: 4.4rem;
+    left: 0;
+    right: 0;
+    flex-direction: row;
+    justify-content: center;
+    transform: none;
+  }
+  .binder-tabs button {
+    min-width: 0;
+    padding: 0.45rem 0.6rem;
+    border-radius: 0.4rem 0.4rem 0 0;
+    border-left: 0;
+    border-top: 0.3rem solid var(--tab, var(--accent));
+  }
+  .binder-tabs button[aria-current="true"] {
+    transform: translateY(-0.25rem);
+  }
+  body:has(.binder-open) .binder-tabs {
+    bottom: 7.6rem;
+  }
+  .binder-arrows p {
+    min-width: 10rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .binder-poster {
+    transition-duration: 0.2s;
+  }
+  .binder-tabs button {
+    transition: none;
+  }
 }

@@ -54,7 +54,7 @@ Why: stand out to recruiters and other developers, and show front-end skill thro
   and `/text` are rendered dynamically (a `proxy.ts` sets the nonce; Next applies it to its scripts) instead
   of being prerendered as static pages. The cost is a small server render per request on Vercel, which is
   acceptable for a portfolio. The policy allows what the binder needs and nothing broader:
-  `worker-src 'self' blob:` (drei `<Text>`/troika builds its SDF worker from a blob URL),
+  no `worker-src` (page text ended up canvas-drawn, not troika, so no worker is ever started),
   `img-src 'self' data: blob:` (rasterized card textures), `font-src 'self'`, no `unsafe-eval`, no
   `unsafe-inline` for scripts. If `modern-screenshot` cannot work under this policy, use the canvas
   fallback (section 5) for all cards rather than loosening the CSP.

@@ -11,11 +11,17 @@ interface Props {
   className?: string;
   /** Rest tilt in degrees, used for fanned hero layout. */
   restRotate?: number;
+  /**
+   * Flat card for rasterizing into a 3D texture: no shine/glare/sparkle
+   * layers (the 3D foil shader draws those), no pointer or focus handlers,
+   * not focusable and hidden from assistive tech.
+   */
+  static?: boolean;
 }
 
 type Vec = { x: number; y: number; h: number };
 
-export function HoloCard({ card, onOpen, className, restRotate = 0 }: Props) {
+export function HoloCard({ card, onOpen, className, restRotate = 0, static: flat = false }: Props) {
   const ref = useRef<HTMLButtonElement>(null);
   const target = useRef<Vec>({ x: 0.5, y: 0.5, h: 0 });
   const current = useRef<Vec>({ x: 0.5, y: 0.5, h: 0 });
@@ -78,29 +84,14 @@ export function HoloCard({ card, onOpen, className, restRotate = 0 }: Props) {
   const fullHolo = card.rarity === "Holo Rare" || card.rarity === "Ultra Rare";
   const ultra = card.rarity === "Ultra Rare";
 
-  return (
-    <button
-      ref={ref}
-      type="button"
-      onPointerMove={onMove}
-      onPointerLeave={onLeave}
-      onFocus={() => {
-        target.current = { x: 0.62, y: 0.35, h: 0.8 };
-        kick();
-      }}
-      onBlur={onLeave}
-      onClick={() => onOpen?.(card)}
-      aria-label={`${card.role} at ${card.org}, ${card.dates}. Open details.`}
-      className={`tc ${ultra ? "tc-ultra" : ""} ${className ?? ""}`}
-      style={
-        {
-          "--type": c.base,
-          "--type-light": c.light,
-          "--type-dark": c.dark,
-          "--rest": `${restRotate}deg`,
-        } as React.CSSProperties
-      }
-    >
+  const style = {
+    "--type": c.base,
+    "--type-light": c.light,
+    "--type-dark": c.dark,
+    "--rest": `${restRotate}deg`,
+  } as React.CSSProperties;
+
+  const body = (
       <div className="tc-body">
         <div className="tc-inner">
           <div className="tc-top">
@@ -117,7 +108,7 @@ export function HoloCard({ card, onOpen, className, restRotate = 0 }: Props) {
 
           <div className="tc-art">
             <CardArt card={card} />
-            {!fullHolo && <div className="tc-shine tc-shine-art" />}
+            {!fullHolo && !flat && <div className="tc-shine tc-shine-art" />}
           </div>
           <div className="tc-caption">
             {card.org} · {card.location}
@@ -167,6 +158,33 @@ export function HoloCard({ card, onOpen, className, restRotate = 0 }: Props) {
           </div>
         </div>
       </div>
+  );
+
+  if (flat) {
+    return (
+      <div aria-hidden="true" className={`tc tc-static ${ultra ? "tc-ultra" : ""} ${className ?? ""}`} style={style}>
+        {body}
+      </div>
+    );
+  }
+
+  return (
+    <button
+      ref={ref}
+      type="button"
+      onPointerMove={onMove}
+      onPointerLeave={onLeave}
+      onFocus={() => {
+        target.current = { x: 0.62, y: 0.35, h: 0.8 };
+        kick();
+      }}
+      onBlur={onLeave}
+      onClick={() => onOpen?.(card)}
+      aria-label={`${card.role} at ${card.org}, ${card.dates}. Open details.`}
+      className={`tc ${ultra ? "tc-ultra" : ""} ${className ?? ""}`}
+      style={style}
+    >
+      {body}
       {fullHolo && <div className="tc-shine" />}
       {ultra && <div className="tc-sparkle" />}
       <div className="tc-glare" />

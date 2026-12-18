@@ -656,7 +656,7 @@ html[data-view="3d"] .binder-stage canvas {
 }
 /* Desktop: the 3D tabs are the visible ones; their HTML mirrors stay
    visually hidden (still read and focusable) and show as a pill on focus. */
-@media not ((max-width: 767px) and (orientation: portrait)) {
+@media (min-width: 768px), (orientation: landscape) {
   .binder-tabs button:not(:focus) {
     position: absolute;
     width: 1px;
@@ -791,7 +791,11 @@ html[data-view="3d"] .binder-stage canvas {
   justify-content: center;
   gap: 0.5rem;
 }
-.binder-inspect button {
+.binder-inspect button,
+.binder-inspect a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 2.4rem;
   height: 2.4rem;
   padding: 0 1rem;
@@ -804,7 +808,13 @@ html[data-view="3d"] .binder-stage canvas {
   opacity: 0.45;
   cursor: default;
 }
-.binder-inspect button:not([aria-disabled="true"]):hover {
+.binder-inspect a {
+  font-family: var(--font-mono-face), monospace;
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+.binder-inspect button:not([aria-disabled="true"]):hover,
+.binder-inspect a:hover {
   filter: brightness(1.06);
 }
 
@@ -863,6 +873,22 @@ html[data-view="3d"] .binder-stage canvas {
   border-top: 1px solid var(--line);
   line-height: 1.5;
 }
+.binder-details-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.4rem;
+  margin-top: 0.8rem;
+  font-family: var(--font-mono-face), monospace;
+  font-size: 0.85rem;
+}
+.binder-details-links a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.binder-details-links a:focus-visible {
+  outline: 3px solid #f3d36b;
+  outline-offset: 2px;
+}
 .binder-details:focus-visible {
   outline: 3px solid #f3d36b;
   outline-offset: 2px;
@@ -885,7 +911,8 @@ html[data-view="3d"] .binder-stage canvas {
   }
 }
 @media (max-width: 480px) {
-  .binder-inspect button {
+  .binder-inspect button,
+  .binder-inspect a {
     padding: 0 0.75rem;
   }
 }
@@ -904,6 +931,7 @@ html[data-view="3d"] .binder-stage canvas {
 
 .binder-tabs button:focus-visible,
 .binder-controls button:focus-visible,
+.binder-controls a:focus-visible,
 .binder-bar a:focus-visible {
   outline: 3px solid #f3d36b;
   outline-offset: 2px;

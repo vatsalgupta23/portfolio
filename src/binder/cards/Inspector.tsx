@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Euler, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Quaternion, Vector3, type Mesh } from "three";
+import type { CardData } from "@/data/resume";
 import { pagesInOrder } from "../layout";
 import { springStep } from "../pageTurn";
 import { useBinder } from "../useBinder";
@@ -25,6 +26,28 @@ const DIM = 0.55;
 const CLICK_SLOP_PX = 6;
 /** The details panel, controlled (shown) by the Flip button. */
 const DETAILS_ID = "binder-card-details";
+
+/**
+ * A project's repo / live links (only URLs from resume.ts), labelled as on
+ * the 2D site. Opened in a new tab without access back to the binder.
+ */
+function CardLinks({ links }: { links: CardData["links"] }) {
+  if (!links?.repo && !links?.live) return null;
+  return (
+    <>
+      {links.repo && (
+        <a href={links.repo} target="_blank" rel="noopener noreferrer">
+          Code on GitHub
+        </a>
+      )}
+      {links.live && (
+        <a href={links.live} target="_blank" rel="noopener noreferrer">
+          Live site
+        </a>
+      )}
+    </>
+  );
+}
 
 /** Ids of every card, in binder order (prev/next while inspecting). */
 export function useCardOrder(): string[] {
@@ -320,6 +343,8 @@ export function InspectorControls() {
       >
         →
       </button>
+      {/* Reachable without flipping the card. */}
+      <CardLinks links={card.links} />
     </div>
   );
 }
@@ -347,6 +372,11 @@ export function CardDetails() {
         ))}
       </ul>
       <p className="binder-details-stack">{card.stack.join(", ")}</p>
+      {card.links && (
+        <p className="binder-details-links">
+          <CardLinks links={card.links} />
+        </p>
+      )}
     </section>
   );
 }

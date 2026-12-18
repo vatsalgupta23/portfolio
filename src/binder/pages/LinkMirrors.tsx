@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Vector3, type Camera } from "three";
 import { isShown } from "../cards/CardMesh";
 import { screenRectInto, type Rect } from "../cards/geometry";
 import { resting } from "../pageTurn";
 import { useBinder } from "../useBinder";
-import { pageLinks } from "./links";
+import { pageLinks, type PageLink } from "./links";
 import { useLinkStore, type LinkStore } from "./linkStore";
 
 /**
@@ -26,28 +26,42 @@ export function LinkMirrors() {
   return (
     <nav aria-label="Links on this page" className="binder-links">
       {links.map((link) => (
-        <a
-          key={link.id}
-          href={link.href}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={link.name}
-          ref={(el) => {
-            if (!el) return;
-            store.anchors.set(link.id, el);
-            store.placeAnchor?.(el, link.id);
-            return () => {
-              if (store.anchors.get(link.id) === el) store.anchors.delete(link.id);
-              store.clearFocused(link.id);
-            };
-          }}
-          onFocus={() => store.setFocused(link.id)}
-          onBlur={() => store.clearFocused(link.id)}
-        >
-          {link.text}
-        </a>
+        <LinkMirror key={link.id} link={link} store={store} />
       ))}
     </nav>
+  );
+}
+
+/**
+ * One mirror. Its ref callback is stable per link, so cleanup (which clears
+ * the 3D focus tint) runs on unmount only, not on every render.
+ */
+function LinkMirror({ link, store }: { link: PageLink; store: LinkStore }) {
+  const { id } = link;
+  const ref = useCallback(
+    (el: HTMLAnchorElement | null) => {
+      if (!el) return;
+      store.anchors.set(id, el);
+      store.placeAnchor?.(el, id);
+      return () => {
+        if (store.anchors.get(id) === el) store.anchors.delete(id);
+        store.clearFocused(id);
+      };
+    },
+    [id, store],
+  );
+  return (
+    <a
+      href={link.href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={link.name}
+      ref={ref}
+      onFocus={() => store.setFocused(id)}
+      onBlur={() => store.clearFocused(id)}
+    >
+      {link.text}
+    </a>
   );
 }
 

@@ -26,6 +26,9 @@ function isTyping(target: EventTarget | null) {
 export function Controls() {
   const { state, spreads, dispatch } = useBinder();
   const nextButton = useRef<HTMLButtonElement>(null);
+  const prevButton = useRef<HTMLButtonElement>(null);
+  /** Set when the Open button (about to unmount) had focus: Next gets it once open commits. */
+  const focusNextOnOpen = useRef(false);
   const last = (state.mode === "spread" ? spreads.length : pagesInOrder(spreads).length) - 1;
   // aria-disabled (not disabled) keeps the arrows focusable, so reaching an
   // end with the keyboard never drops focus to <body>.
@@ -33,12 +36,38 @@ export function Controls() {
   const noPrev = !state.open || inspecting || state.index <= 0;
   const noNext = !state.open || inspecting || state.index >= last;
 
+  // Focus moves to Next only after "open" has committed, so it's announced
+  // as available (its aria-disabled has already cleared).
   useEffect(() => {
+    if (!state.open || !focusNextOnOpen.current) return;
+    focusNextOnOpen.current = false;
+    nextButton.current?.focus();
+  }, [state.open]);
+
+  useEffect(() => {
+    /**
+     * A page turn unmounts the card buttons and link mirrors of the pages
+     * it leaves. If one of them has focus, hand focus to the arrow that
+     * matches the key first, so it never falls to <body>. (The arrow always
+     * exists; the new pages' buttons only appear once their cards land, and
+     * text pages have none.)
+     */
+    const keepFocus = (dir: 1 | -1) => {
+      const active = document.activeElement;
+      if (active?.closest(".binder-open")) focusNextOnOpen.current = true;
+      else if (active?.closest(".binder-cards, .binder-links")) {
+        (dir === 1 ? nextButton : prevButton).current?.focus({ preventScroll: true });
+      }
+    };
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || isTyping(e.target)) return;
-      if (e.key === "ArrowRight") dispatch(inspecting ? { type: "inspectNeighbor", dir: 1 } : { type: "next" });
-      else if (e.key === "ArrowLeft") dispatch(inspecting ? { type: "inspectNeighbor", dir: -1 } : { type: "prev" });
-      else if (e.key === "Escape" && inspecting) dispatch({ type: "release" });
+      if (e.key === "ArrowRight") {
+        if (!inspecting) keepFocus(1);
+        dispatch(inspecting ? { type: "inspectNeighbor", dir: 1 } : { type: "next" });
+      } else if (e.key === "ArrowLeft") {
+        if (!inspecting) keepFocus(-1);
+        dispatch(inspecting ? { type: "inspectNeighbor", dir: -1 } : { type: "prev" });
+      } else if (e.key === "Escape" && inspecting) dispatch({ type: "release" });
       else return;
       e.preventDefault();
     };
@@ -59,9 +88,9 @@ export function Controls() {
             className="binder-open"
             aria-label="Open binder"
             onClick={() => {
+              // This button unmounts once open: focus goes to Next after the commit.
+              focusNextOnOpen.current = true;
               dispatch({ type: "open" });
-              // This button unmounts once open: hand focus to the next control.
-              nextButton.current?.focus();
             }}
           >
             Open
@@ -69,6 +98,7 @@ export function Controls() {
         )}
         <div className="binder-arrows">
           <button
+            ref={prevButton}
             type="button"
             aria-label="Previous page"
             aria-disabled={noPrev}

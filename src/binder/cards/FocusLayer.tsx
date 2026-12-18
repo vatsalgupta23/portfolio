@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Vector3, type Camera } from "three";
 import { resting } from "../pageTurn";
@@ -28,6 +28,7 @@ export function FocusLayer() {
   const { state, dispatch } = useBinder();
   const store = useCardStore();
   const ids = useOpenCardIds();
+  const dispatchInspect = useCallback((cardId: string) => dispatch({ type: "inspect", cardId }), [dispatch]);
 
   // Putting a card back returns focus to its button (when focus had nowhere else to be).
   const [last, setLast] = useState<string | null>(null);
@@ -40,35 +41,47 @@ export function FocusLayer() {
 
   return (
     <div className="binder-cards">
-      {ids.map((id) => {
-        const card = cardById.get(id);
-        if (!card) return null;
-        return (
-          <button
-            key={id}
-            type="button"
-            ref={(el) => {
-              if (!el) return;
-              store.buttons.set(id, el);
-              // Its card may already be lying here (e.g. just put back): place it
-              // over the card now, so it's focusable at once and never shown misplaced.
-              store.placeButton?.(el, id);
-              return () => {
-                if (store.buttons.get(id) === el) store.buttons.delete(id);
-                store.clearFocused(id);
-              };
-            }}
-            aria-label={`${card.role} at ${card.org}, open card`}
-            onFocus={(e) => {
-              // A ring for keyboard focus, not for focus put back after a click.
-              store.setFocused(e.currentTarget.matches(":focus-visible") ? id : null);
-            }}
-            onBlur={() => store.clearFocused(id)}
-            onClick={() => dispatch({ type: "inspect", cardId: id })}
-          />
-        );
-      })}
+      {ids.map((id) => (
+        <CardFocusButton key={id} id={id} store={store} onInspect={dispatchInspect} />
+      ))}
     </div>
+  );
+}
+
+/**
+ * One card's focus button. Its ref callback is stable per id, so it runs
+ * once on mount and once on unmount, not on every render (a cleanup each
+ * render would clear the 3D focus ring, the button's only focus indicator).
+ */
+function CardFocusButton({ id, store, onInspect }: { id: string; store: CardStore; onInspect: (id: string) => void }) {
+  const ref = useCallback(
+    (el: HTMLButtonElement | null) => {
+      if (!el) return;
+      store.buttons.set(id, el);
+      // Its card may already be lying here (e.g. just put back): place it
+      // over the card now, so it's focusable at once and never shown misplaced.
+      store.placeButton?.(el, id);
+      return () => {
+        if (store.buttons.get(id) === el) store.buttons.delete(id);
+        store.clearFocused(id);
+      };
+    },
+    [id, store],
+  );
+  const card = cardById.get(id);
+  if (!card) return null;
+  return (
+    <button
+      type="button"
+      ref={ref}
+      aria-label={`${card.role} at ${card.org}, open card`}
+      onFocus={(e) => {
+        // A ring for keyboard focus, not for focus put back after a click.
+        store.setFocused(e.currentTarget.matches(":focus-visible") ? id : null);
+      }}
+      onBlur={() => store.clearFocused(id)}
+      onClick={() => onInspect(id)}
+    />
   );
 }
 

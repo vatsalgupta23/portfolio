@@ -5,6 +5,9 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, PerformanceMonitor } from "@react-three/drei";
 import { Vector3 } from "three";
 import { Binder } from "./Binder";
+import { CardsProvider } from "./cards/cardsContext";
+import { FocusSync } from "./cards/FocusLayer";
+import { InspectedCard } from "./cards/Inspector";
 import { SlowWatch } from "./SlowWatch";
 
 /** Camera framing shared with the poster (src/binder/Poster.tsx). */
@@ -133,9 +136,13 @@ export default function Scene({
       </mesh>
       {shadows && <ContactShadows position={[0, 0.005, 0]} scale={8} blur={2.4} far={2} opacity={0.55} />}
 
-      <Binder reducedMotion={reducedMotion} />
-
-      <CameraRig still={reducedMotion} />
+      <CardsProvider>
+        <Binder reducedMotion={reducedMotion} />
+        <CameraRig still={reducedMotion} />
+        {/* After the camera rig: these follow the camera as it moves this frame. */}
+        <InspectedCard reducedMotion={reducedMotion} />
+        <FocusSync />
+      </CardsProvider>
       <FirstFrame onFirstFrame={onFirstFrame} />
     </Canvas>
   );

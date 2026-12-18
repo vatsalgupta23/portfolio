@@ -2,6 +2,7 @@ import { CanvasTexture, SRGBColorSpace, type Texture } from "three";
 import type { PageContent } from "./layout";
 import { SECTION_LABEL } from "./pageTurn";
 import { waitForFonts } from "./cards/fonts";
+import { PAGE_TEX, SLEEVE_PX, slotPx, SLOT_COUNT } from "./cards/geometry";
 
 /** The site's paper-and-ink palette (globals.css tokens). */
 export const PALETTE = {
@@ -26,8 +27,11 @@ export function fontsReady(ms = 3000): Promise<void> {
   return waitForFonts(ms).then(() => undefined);
 }
 
-const TEX_W = 512;
-const TEX_H = Math.round((TEX_W * 2.8) / 2);
+const TEX_W = PAGE_TEX.width;
+const TEX_H = PAGE_TEX.height;
+
+/** A card's printed art, by id (null while it loads). */
+export type CardArt = (id: string) => CanvasImageSource | null;
 
 function key(content: PageContent | null): string {
   if (!content) return "blank";
@@ -52,7 +56,7 @@ function title(content: PageContent): { heading: string; sub: string } {
   }
 }
 
-function draw(canvas: HTMLCanvasElement, content: PageContent | null) {
+function draw(canvas: HTMLCanvasElement, content: PageContent | null, cardArt?: CardArt) {
   const g = canvas.getContext("2d");
   if (!g) return;
   g.fillStyle = PALETTE.paper;
@@ -80,17 +84,21 @@ function draw(canvas: HTMLCanvasElement, content: PageContent | null) {
   g.fillText(sub.toUpperCase(), 116, 116);
 
   if (content.kind === "sleeves") {
-    // Placeholder 2 × 2 sleeves (cards arrive in Task 6).
-    const cw = 186;
-    const ch = Math.round((cw * 88) / 63);
-    for (let i = 0; i < 4; i++) {
-      const x = 52 + (i % 2) * (cw + 36);
-      const y = 168 + Math.floor(i / 2) * (ch + 28);
+    // 2 × 2 sleeves (src/binder/cards/geometry.ts), each with its card's art
+    // once rasterized (a type-tinted blank until then).
+    const { w: cw, h: ch, pad } = SLEEVE_PX;
+    for (let i = 0; i < SLOT_COUNT; i++) {
+      const { x, y } = slotPx(i);
       g.fillStyle = PALETTE.paper2;
-      g.fillRect(x - 6, y - 6, cw + 12, ch + 12);
+      g.fillRect(x - pad, y - pad, cw + 2 * pad, ch + 2 * pad);
       g.strokeStyle = PALETTE.line;
-      g.strokeRect(x - 6.5, y - 6.5, cw + 13, ch + 13);
-      if (i < content.cardIds.length) {
+      g.strokeRect(x - pad - 0.5, y - pad - 0.5, cw + 2 * pad + 1, ch + 2 * pad + 1);
+      const id = content.cardIds[i];
+      if (id === undefined) continue;
+      const image = cardArt?.(id);
+      if (image) {
+        g.drawImage(image, x, y, cw, ch);
+      } else {
         g.fillStyle = content.section === "projects" ? PALETTE.accent2 : PALETTE.accent;
         g.globalAlpha = 0.18;
         g.fillRect(x, y, cw, ch);
@@ -130,4 +138,61 @@ export function placeholderPage(content: PageContent | null): Texture {
 export function disposePageTextures() {
   for (const tex of cache.values()) tex.dispose();
   cache.clear();
+}
+
+type ArtEntry = { content: PageContent; canvas: HTMLCanvasElement; texture: CanvasTexture };
+
+/**
+ * Page art with the cards printed in their sleeves: what a page looks like
+ * while it turns (at rest the 3D cards lie on top). Sleeve pages get their
+ * own textures, redrawn in place (same Texture) when one of their cards'
+ * art arrives (`refresh`); other pages are the shared placeholder art.
+ */
+export function createPageArt(cardArt: CardArt) {
+  const entries = new Map<string, ArtEntry>();
+  let live = true;
+
+  const render = (content: PageContent | null): Texture => {
+    if (content?.kind !== "sleeves") return placeholderPage(content);
+    const k = key(content);
+    const hit = entries.get(k);
+    if (hit) return hit.texture;
+    const canvas = document.createElement("canvas");
+    canvas.width = TEX_W;
+    canvas.height = TEX_H;
+    draw(canvas, content, cardArt);
+    const texture = new CanvasTexture(canvas);
+    texture.colorSpace = SRGBColorSpace;
+    texture.anisotropy = 4;
+    const entry = { content, canvas, texture };
+    entries.set(k, entry);
+    void fontsReady().then(() => {
+      if (!live || entries.get(k) !== entry) return;
+      draw(canvas, content, cardArt);
+      texture.needsUpdate = true;
+    });
+    return texture;
+  };
+
+  const refresh = (cardId: string) => {
+    for (const entry of entries.values()) {
+      if (entry.content.kind !== "sleeves" || !entry.content.cardIds.includes(cardId)) continue;
+      draw(entry.canvas, entry.content, cardArt);
+      entry.texture.needsUpdate = true;
+    }
+  };
+
+  const dispose = () => {
+    for (const entry of entries.values()) entry.texture.dispose();
+    entries.clear();
+  };
+
+  return {
+    render,
+    refresh,
+    dispose: () => {
+      live = false;
+      dispose();
+    },
+  };
 }

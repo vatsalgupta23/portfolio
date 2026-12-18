@@ -1,10 +1,15 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { cardById } from "./cards/CardMesh";
+import { FocusLayer } from "./cards/FocusLayer";
+import { CardDetails, InspectorControls } from "./cards/Inspector";
 import { pagesInOrder } from "./layout";
 import { statusText } from "./pageTurn";
 import { TabButtons } from "./Tabs";
 import { useBinder } from "./useBinder";
+
+const roleOf = (id: string) => cardById.get(id)?.role;
 
 function isTyping(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false;
@@ -12,8 +17,10 @@ function isTyping(target: EventTarget | null) {
 }
 
 /**
- * HTML controls over the canvas: Open, previous/next, the section tabs, ←/→
- * keys, and a polite live region announcing "Experience, page 2 of 3".
+ * HTML controls over the canvas: Open, previous/next, the section tabs, the
+ * cards' focus buttons, ←/→ keys (previous/next card while one is out, Esc
+ * puts it back), the inspected card's controls, and a polite live region
+ * announcing "Experience, page 2 of 3" or the inspected card.
  */
 export function Controls() {
   const { state, spreads, dispatch } = useBinder();
@@ -21,25 +28,31 @@ export function Controls() {
   const last = (state.mode === "spread" ? spreads.length : pagesInOrder(spreads).length) - 1;
   // aria-disabled (not disabled) keeps the arrows focusable, so reaching an
   // end with the keyboard never drops focus to <body>.
-  const noPrev = !state.open || state.index <= 0;
-  const noNext = !state.open || state.index >= last;
+  const inspecting = state.inspecting !== null;
+  const noPrev = !state.open || inspecting || state.index <= 0;
+  const noNext = !state.open || inspecting || state.index >= last;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || isTyping(e.target)) return;
-      if (e.key === "ArrowRight") dispatch({ type: "next" });
-      else if (e.key === "ArrowLeft") dispatch({ type: "prev" });
+      if (e.key === "ArrowRight") dispatch(inspecting ? { type: "inspectNeighbor", dir: 1 } : { type: "next" });
+      else if (e.key === "ArrowLeft") dispatch(inspecting ? { type: "inspectNeighbor", dir: -1 } : { type: "prev" });
+      else if (e.key === "Escape" && inspecting) dispatch({ type: "release" });
       else return;
       e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [dispatch]);
+  }, [dispatch, inspecting]);
 
   return (
     <>
       <TabButtons />
+      <FocusLayer />
+      {/* Outside .binder-controls: its transform would become the panel's containing block. */}
+      <CardDetails />
       <div className="binder-controls">
+        {inspecting && <InspectorControls />}
         {!state.open && (
           <button
             type="button"
@@ -64,7 +77,7 @@ export function Controls() {
             ←
           </button>
           <p data-binder-status aria-live="polite" aria-atomic="true">
-            {statusText(state, spreads)}
+            {statusText(state, spreads, roleOf)}
           </p>
           <button
             ref={nextButton}

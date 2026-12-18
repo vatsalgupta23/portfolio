@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo } from "react";
 import { experience, projects } from "@/data/resume";
+import { CardStoreProvider } from "./cards/cardsContext";
 import { buildSpreads } from "./layout";
 import { Controls } from "./Controls";
 import Scene from "./Scene";
@@ -30,11 +31,13 @@ export default function BinderApp({
 
   return (
     <BinderProvider spreads={spreads}>
-      <div className="binder-stage">
-        <Scene onFirstFrame={onFirstFrame} onContextLost={onFallback} onTooSlow={onFallback} />
-      </div>
-      {/* Outside the stage so they stack above the poster as well. */}
-      <Controls />
+      <CardStoreProvider>
+        <div className="binder-stage">
+          <Scene onFirstFrame={onFirstFrame} onContextLost={onFallback} onTooSlow={onFallback} />
+        </div>
+        {/* Outside the stage so they stack above the poster as well. */}
+        <Controls />
+      </CardStoreProvider>
     </BinderProvider>
   );
 }

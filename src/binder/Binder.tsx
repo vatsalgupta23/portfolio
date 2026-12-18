@@ -13,6 +13,9 @@ import { pagesInOrder } from "./layout";
 import type { Mode } from "./state";
 import { Tabs } from "./Tabs";
 import { useBinder } from "./useBinder";
+import { isShown } from "./cards/CardMesh";
+import { useCards } from "./cards/cardsContext";
+import { SleevePage } from "./cards/SleevePage";
 
 /** Padded covers (Poster.tsx paints the same green). */
 const COVER = { width: 2.14, depth: 2.98, thickness: 0.07, color: "#2f4a3c", spine: "#1f3329", ink: "#e9dcc2" };
@@ -111,6 +114,8 @@ type Drag = {
   startX: number;
   /** Pressed on the outer half (a click there turns the page). */
   outer: boolean;
+  /** Pressed on a card: a click inspects it (the card's own handler); a drag swipes. */
+  onCard: boolean;
   canNext: boolean;
   canPrev: boolean;
   /** Set once the pointer has travelled: which way it turns, and how. */
@@ -120,6 +125,15 @@ type Drag = {
   active: boolean;
   t: number;
 };
+
+/** True when the press's nearest hit is a card lying on the page (not bare paper). */
+function pressedCard(e: ThreeEvent<PointerEvent>): boolean {
+  for (const hit of e.intersections) {
+    if (hit.distance >= e.distance) return false;
+    if (hit.object.userData.cardId !== undefined && isShown(hit.object)) return true;
+  }
+  return false;
+}
 
 /** x where a pointer ray meets the page plane, in binder space. */
 function rayX(ray: Ray, groupX: number): number {
@@ -131,18 +145,22 @@ function rayX(ray: Ray, groupX: number): number {
 
 /**
  * The ring binder: padded covers with an embossed name, three rings, the
- * pages (one curling leaf while a turn is in flight) and divider tabs. All
- * motion is spring-driven in useFrame from refs; React re-renders only when
- * a turn starts or lands.
+ * pages (one curling leaf while a turn is in flight), the cards in their
+ * sleeves on the pages at rest, and divider tabs. All motion is
+ * spring-driven in useFrame from refs; React re-renders only when a turn
+ * starts or lands.
  */
 export function Binder({
   reducedMotion,
-  renderPage = placeholderPage,
+  renderPage: renderPageProp,
 }: {
   reducedMotion: boolean;
+  /** Page art; defaults to the card-printing art from <CardsProvider>, else placeholders. */
   renderPage?: (content: PageContent | null) => Texture;
 }) {
   const { state, spreads, dispatch } = useBinder();
+  const cards = useCards();
+  const renderPage = renderPageProp ?? cards?.renderPage ?? placeholderPage;
   const lastIndex = (state.mode === "spread" ? spreads.length : pagesInOrder(spreads).length) - 1;
   const [view, setView] = useState<View>({ shown: state.index, dir: 0, mode: state.mode });
   const pending = useRef(false);
@@ -189,6 +207,12 @@ export function Binder({
       group.current.position.x = state.mode === "single" ? -PAGE.width / 2 : (-COVER.width / 2) * (1 - opened);
     }
 
+    // Card captures wait for the binder to be still (cards/cardsContext.tsx).
+    cards?.store.setResting(
+      state.open && opened > 0.999 && view.dir === 0 && state.index === view.shown && view.mode === state.mode,
+      performance.now(),
+    );
+
     if (pending.current) return;
     if (view.mode !== state.mode) {
       turn.current.x = leafTurn.current = 0;
@@ -233,16 +257,21 @@ export function Binder({
   // Drag a page by its outer half (the edge follows the pointer); in single
   // mode a rightward swipe on the visible page turns back. A press that
   // doesn't travel is a click: on the outer half it turns the page.
+  //
+  // A press on a card (they lie above these hit areas) is left to the card:
+  // it inspects on click. Only if the pointer travels does it become a
+  // swipe that turns the page, so cards don't block turning on phones.
   const pageDown = (side: Side, e: ThreeEvent<PointerEvent>) => {
-    if (!state.open || view.dir !== 0 || state.index !== view.shown) return;
+    if (!state.open || state.inspecting !== null || view.dir !== 0 || state.index !== view.shown) return;
     const x = e.point.x - (group.current?.position.x ?? 0);
-    const outer = side === "right" ? x >= PAGE.width / 2 : x <= -PAGE.width / 2;
-    const canNext = side === "right" && outer && state.index < lastIndex;
-    const canPrev = state.index > 0 && (side === "left" ? outer : view.mode === "single");
+    const onCard = pressedCard(e);
+    const outer = !onCard && (side === "right" ? x >= PAGE.width / 2 : x <= -PAGE.width / 2);
+    const canNext = side === "right" && (outer || onCard) && state.index < lastIndex;
+    const canPrev = state.index > 0 && (side === "left" ? outer || onCard : view.mode === "single");
     if (!canNext && !canPrev) return;
     e.stopPropagation();
     (e.target as Element).setPointerCapture(e.pointerId);
-    drag.current = { side, startX: x, outer, canNext, canPrev, dir: 0, kind: "edge", active: false, t: 0 };
+    drag.current = { side, startX: x, outer, onCard, canNext, canPrev, dir: 0, kind: "edge", active: false, t: 0 };
   };
   const onRightDown = (e: ThreeEvent<PointerEvent>) => pageDown("right", e);
   const onLeftDown = (e: ThreeEvent<PointerEvent>) => pageDown("left", e);
@@ -255,10 +284,10 @@ export function Binder({
       if (reducedMotion || Math.abs(dx) < DRAG_SLOP) return;
       if (dx < 0 && d.canNext) {
         d.dir = 1;
-        d.kind = "edge";
+        d.kind = d.onCard ? "swipe" : "edge";
       } else if (dx > 0 && d.canPrev) {
         d.dir = -1;
-        d.kind = d.side === "left" ? "edge" : "swipe";
+        d.kind = d.side === "left" && !d.onCard ? "edge" : "swipe";
       } else return;
       d.active = true;
       turn.current.x = turn.current.v = 0;
@@ -266,7 +295,7 @@ export function Binder({
     }
     d.t =
       d.kind === "swipe"
-        ? Math.min(1, Math.max(0, dx / (1.2 * PAGE.width)))
+        ? Math.min(1, Math.max(0, (d.dir * -dx) / (1.2 * PAGE.width)))
         : dragTurn(x, PAGE.width, d.dir === 1 ? "right" : "left");
   };
   const onPageUp = (e: ThreeEvent<PointerEvent>) => {
@@ -288,6 +317,7 @@ export function Binder({
   };
 
   const rest = resting(spreads, view.mode, view.shown);
+  const cardsShown = () => view.dir === 0 && view.mode === state.mode && coverTurn.current < 0.01;
   const plan = view.dir === 0 ? null : turnPlan(spreads, view.mode, view.shown, view.dir);
   const left = plan ? plan.left : rest.left;
   const right = plan ? plan.right : rest.right;
@@ -378,7 +408,11 @@ export function Binder({
         renderPage={renderPage}
       />
 
-      {/* Invisible hit areas for pressing and dragging pages. */}
+      {/* Cards in sleeves on the pages at rest (hidden while a page turns or the cover moves). */}
+      <SleevePage content={rest.left} side="left" y={PIVOT} shown={cardsShown} reducedMotion={reducedMotion} />
+      <SleevePage content={rest.right} side="right" y={PIVOT} shown={cardsShown} reducedMotion={reducedMotion} />
+
+      {/* Invisible hit areas for pressing and dragging pages (below the cards). */}
       <mesh position={[PAGE.width / 2, PIVOT + 0.01, 0]} rotation-x={-Math.PI / 2} 
         onPointerDown={onRightDown}
         onPointerMove={onPageMove}

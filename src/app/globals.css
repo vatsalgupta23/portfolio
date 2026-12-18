@@ -681,6 +681,9 @@ html[data-view="3d"] .binder-stage canvas {
 .binder-controls {
   bottom: 1.1rem;
   left: 50%;
+  /* left: 50% would otherwise cap the shrink-to-fit width at half the viewport. */
+  width: max-content;
+  max-width: calc(100vw - 1rem);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -725,6 +728,130 @@ html[data-view="3d"] .binder-stage canvas {
 .binder-open:hover {
   filter: brightness(1.08);
 }
+/* Hidden focus buttons over the 3D cards (src/binder/cards/FocusLayer.tsx):
+   positioned every frame over each card, invisible (the focus ring is drawn
+   in 3D), and transparent to the pointer so the canvas gets clicks and drags. */
+.binder-cards {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.binder-cards button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  pointer-events: none;
+  outline: none;
+}
+
+/* Inspected card: its controls sit above the page arrows. */
+.binder-inspect {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.binder-inspect button {
+  min-width: 2.4rem;
+  height: 2.4rem;
+  padding: 0 1rem;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.binder-inspect button[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+.binder-inspect button:not([aria-disabled="true"]):hover {
+  filter: brightness(1.06);
+}
+
+/* A flipped card's full details, beside the card (below it on portrait screens). */
+.binder-details {
+  position: fixed;
+  z-index: 2;
+  top: 50%;
+  right: 2rem;
+  width: min(28rem, 38vw);
+  max-height: calc(100vh - 15rem);
+  overflow-y: auto;
+  transform: translateY(-50%);
+  padding: 1.3rem 1.5rem 1.4rem;
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--foreground);
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.45);
+  user-select: text;
+  cursor: auto;
+}
+.binder-details h2 {
+  margin-top: 0.35rem;
+  font-family: var(--font-serif), serif;
+  font-size: 1.45rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.binder-details-meta,
+.binder-details-stack {
+  font-family: var(--font-mono-face), monospace;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.binder-details-org {
+  margin-top: 0.2rem;
+  color: var(--muted);
+}
+.binder-details ul {
+  margin-top: 1rem;
+  padding-left: 1.15rem;
+  list-style: disc;
+}
+.binder-details li + li {
+  margin-top: 0.6rem;
+}
+.binder-details li::marker {
+  color: var(--muted);
+}
+.binder-details-stack {
+  margin-top: 1rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--line);
+  line-height: 1.5;
+}
+.binder-details:focus-visible {
+  outline: 3px solid #f3d36b;
+  outline-offset: 2px;
+}
+@media (max-width: 480px) {
+  .binder-inspect button {
+    padding: 0 0.75rem;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .binder-details {
+    top: 47vh;
+    right: 0.75rem;
+    bottom: 7.4rem;
+    left: 0.75rem;
+    width: auto;
+    max-height: none;
+    transform: none;
+    padding: 1rem 1.1rem;
+  }
+}
+
 .binder-tabs button:focus-visible,
 .binder-controls button:focus-visible,
 .binder-bar a:focus-visible {

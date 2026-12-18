@@ -23,6 +23,16 @@ describe("statusText", () => {
     const s = { ...initialState, open: true, mode: "single" as const, index: 1 };
     expect(statusText(s, spreads)).toBe(`About, page 2 of ${pages.length}`);
   });
+  it("announces the inspected card and its details", () => {
+    const id = experience[0].id;
+    const roleOf = (cardId: string) => [...experience, ...projects].find((c) => c.id === cardId)?.role;
+    const inspecting = { ...initialState, open: true, index: 1, inspecting: id };
+    expect(statusText(inspecting, spreads, roleOf)).toBe(`Inspecting ${experience[0].role}`);
+    expect(statusText({ ...inspecting, flipped: true }, spreads, roleOf)).toBe("Showing details");
+    expect(statusText({ ...inspecting, inspecting: null }, spreads, roleOf)).toBe(
+      `Experience, page 2 of ${spreads.length}`,
+    );
+  });
 });
 
 describe("sectionsWithPages", () => {

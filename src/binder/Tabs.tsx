@@ -119,6 +119,8 @@ export function TabButtons() {
   const { state, spreads, dispatch } = useBinder();
   const sections = useMemo(() => sectionsWithPages(spreads), [spreads]);
   const active = state.open ? currentSection(state, spreads) : null;
+  // While a card is out the tabs do nothing (and would sit under the card controls on phones).
+  if (state.inspecting !== null) return null;
   return (
     <nav aria-label="Binder sections" className="binder-tabs">
       {sections.map((s) => (

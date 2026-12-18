@@ -45,6 +45,12 @@ export const profile = {
   },
 };
 
+/** The two intro paragraphs (the 2D site's hero and the binder's About page). */
+export const intro = [
+  "I study computer science at Michigan State University. This year I interned at Delta Dental of Michigan, working on an Angular and Java/Quarkus platform that pulls structured data out of uploaded documents.",
+  "I also lead development of the MSU Museum's accessibility app. It recognizes exhibits over NFC and RFID and plays audio for visitors with visual impairments, and you can download it from the App Store and Google Play.",
+] as const;
+
 export const skills: { label: string; items: string[] }[] = [
   { label: "Languages", items: ["Python", "Java", "TypeScript", "JavaScript", "C++", "SQL", "Dart"] },
   {

@@ -7,6 +7,10 @@
  * - style-src allows 'unsafe-inline' and deliberately has no nonce: the cards
  *   use React `style={{...}}` attributes, which nonces cannot cover, and a
  *   nonce in the list would make browsers ignore 'unsafe-inline'.
+ * - No worker-src: nothing starts a worker (page text is drawn on a canvas,
+ *   not with drei's <Text>/troika, and modern-screenshot's workerUrl stays at
+ *   its default, null), so workers fall back to script-src and blob: workers
+ *   are refused. Nothing is loosened for the 3D view.
  */
 export function buildCsp(nonce: string, opts: { dev: boolean }): string {
   const directives = [

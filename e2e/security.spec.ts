@@ -28,8 +28,10 @@ test("home page loads with no CSP violations and inline styles applied", async (
   await page.goto("/");
   await page.waitForLoadState("networkidle");
 
+  // With WebGL the 2D site is only visually hidden (the 3D view is up), so
+  // check it is in the DOM rather than on screen.
   const firstCard = page.locator("#experience .tc").first();
-  await expect(firstCard).toBeVisible();
+  await expect(firstCard).toBeAttached();
 
   // The type banner's gradient uses --type vars from the card's inline style
   // attribute; if style-src blocked it, background-image would be "none".
@@ -45,8 +47,30 @@ test("home page loads with no CSP violations and inline styles applied", async (
   });
   expect(fontsOk).toBe(true);
 
-  // Client components hydrated (scripts ran under the nonce): clicking a
-  // card opens its detail dialog.
+  // Scripts ran under the nonce: in the 3D view the lazily loaded scene
+  // chunk mounted its canvas; in the 2D view, clicking a card opens its
+  // detail dialog (client components hydrated).
+  if ((await page.locator("html").getAttribute("data-view")) === "3d") {
+    await expect(page.locator("canvas")).toHaveCount(1, { timeout: 10_000 });
+  } else {
+    await firstCard.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+  }
+
+  expect(messages.filter((m) => /Content[- ]Security[- ]Policy/i.test(m))).toEqual([]);
+});
+
+test("text version loads with no CSP violations and hydrates", async ({ page }) => {
+  const messages: string[] = [];
+  page.on("console", (m) => messages.push(m.text()));
+  page.on("pageerror", (e) => messages.push(e.message));
+
+  const res = await page.goto("/text");
+  expect(res!.headers()["content-security-policy"]).toContain("'nonce-");
+  await page.waitForLoadState("networkidle");
+
+  const firstCard = page.locator("#experience .tc").first();
+  await expect(firstCard).toBeVisible();
   await firstCard.click();
   await expect(page.getByRole("dialog")).toBeVisible();
 

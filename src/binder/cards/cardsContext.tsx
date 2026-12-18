@@ -4,15 +4,15 @@ import { createContext, createElement, useContext, useEffect, useState, type Rea
 import { useThree } from "@react-three/fiber";
 import type { Texture } from "three";
 import type { CardData } from "@/data/resume";
-import type { PageContent } from "../layout";
+import { spreadOfPage, type PageContent } from "../layout";
 import { createPageArt } from "../pageTextures";
 import { useBinder } from "../useBinder";
 import { cardById } from "./CardMesh";
 import { CardStore } from "./cardStore";
-
-export { CardStore };
 import { rasterizeCard } from "./rasterize";
 import { cardIdsNear, cardTexture, TextureCache, type Side } from "./textureCache";
+
+export { CardStore };
 
 const StoreContext = createContext<CardStore | null>(null);
 
@@ -87,8 +87,9 @@ export function CardsProvider({ children }: { children: ReactNode }) {
 
   const [{ value, dispose }] = useState(() => {
     const maxAnisotropy = gl.capabilities.getMaxAnisotropy();
+    // Read-only: printing leaf art must not queue captures for distant cards.
     const faceCanvas = (id: string) => {
-      const image = cache.request(id, "face")?.image;
+      const image = cache.peek(id, "face")?.image;
       return image instanceof HTMLCanvasElement ? image : null;
     };
     const art = createPageArt(faceCanvas);
@@ -134,7 +135,7 @@ export function CardsProvider({ children }: { children: ReactNode }) {
     };
   });
 
-  const spreadIndex = state.mode === "spread" ? state.index : Math.floor(state.index / 2);
+  const spreadIndex = state.mode === "spread" ? state.index : spreadOfPage(spreads, state.index);
   // Nothing is rasterized until the binder opens: a visitor who never opens
   // it pays nothing, and the first paint of the closed binder stays light.
   useEffect(() => {

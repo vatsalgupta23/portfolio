@@ -45,6 +45,19 @@ describe("TextureCache", () => {
     expect(cache.size).toBe(2);
   });
 
+  it("peek returns a ready texture without ever starting a load", async () => {
+    const { load, settle } = controlledLoad();
+    const cache = new TextureCache(load);
+    expect(cache.peek("far", "face")).toBeNull();
+    expect(load).not.toHaveBeenCalled();
+    expect(cache.size).toBe(0);
+    cache.request("a", "face");
+    expect(cache.peek("a", "face")).toBeNull();
+    const tex = await settle("a:face");
+    expect(cache.peek("a", "face")).toBe(tex);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
   it("keepOnly disposes evicted textures and size drops accordingly", async () => {
     const { load, settle } = controlledLoad();
     const cache = new TextureCache(load);

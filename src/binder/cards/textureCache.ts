@@ -35,6 +35,11 @@ export class TextureCache {
     return this.entries.size;
   }
 
+  /** The texture if it's already loaded; never starts a load. */
+  peek(id: string, side: Side): Texture | null {
+    return this.entries.get(keyOf(id, side))?.texture ?? null;
+  }
+
   request(id: string, side: Side): Texture | null {
     const key = keyOf(id, side);
     const hit = this.entries.get(key);

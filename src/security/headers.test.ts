@@ -11,7 +11,8 @@ describe("buildCsp", () => {
     expect(csp).toContain("img-src 'self' blob: data:");
     expect(csp).toContain("font-src 'self'");
     expect(csp).toContain("connect-src 'self'");
-    expect(csp).toContain("worker-src 'self' blob:");
+    // No worker is ever started: no worker-src, so blob: workers fall back to script-src and are refused.
+    expect(csp).not.toContain("worker-src");
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("base-uri 'self'");
     expect(csp).toContain("form-action 'self'");

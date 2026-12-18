@@ -8,11 +8,6 @@ import { drawTextPage, isTextPage, textPageFonts } from "./pages/textPages";
 
 export { cssFont, PALETTE } from "./paper";
 
-/**
- * Resolves when the page fonts are ready, or after `ms` (fonts may never
- * arrive). Asks for the text pages' faces first, so a face nothing else on
- * the page uses yet is loaded too (document.fonts.ready waits for it).
- */
 /** True when every face the page art uses has already loaded (a redraw would change nothing). */
 function fontsLoaded(): boolean {
   const set = typeof document === "undefined" ? undefined : document.fonts;
@@ -24,6 +19,11 @@ function fontsLoaded(): boolean {
   }
 }
 
+/**
+ * Resolves when the page fonts are ready, or after `ms` (fonts may never
+ * arrive). Asks for the text pages' faces first, so a face nothing else on
+ * the page uses yet is loaded too (document.fonts.ready waits for it).
+ */
 export function fontsReady(ms = 3000): Promise<void> {
   const set = typeof document === "undefined" ? undefined : document.fonts;
   if (set) for (const font of textPageFonts()) set.load(font).catch(() => {});

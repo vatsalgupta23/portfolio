@@ -11,10 +11,12 @@ export const SLOW_FALLBACK_FPS = 24;
  * `minFps` reports "slow" (the caller falls back to the 2D site); a fast one
  * reports "ok" and the next window starts.
  *
- * Never judges a hidden tab (browsers throttle its rAF): `setHidden(true)`
- * pauses, and after `setHidden(false)` it waits `resumeMs` before measuring
- * again. A gap over `pauseMs` between frames (rAF stopped) also restarts the
- * window. `tick(now, busy)` runs once per frame and never allocates.
+ * Never judges a hidden tab (browsers throttle or stop its rAF):
+ * `setHidden(true)` pauses, and after `setHidden(false)` it waits `resumeMs`
+ * before measuring again. A long gap between frames while the tab stayed
+ * visible is just a very slow frame and counts as elapsed time, so a 0.5 fps
+ * device is still judged slow. `tick(now, busy)` runs once per frame and
+ * never allocates.
  *
  * Loading is not slowness: a frame that overlapped a card capture
  * (`busy`), and the frame after it, are never counted. They restart the
@@ -23,16 +25,13 @@ export const SLOW_FALLBACK_FPS = 24;
 export function createSlowWatch({
   windowMs,
   minFps,
-  pauseMs = 1000,
   resumeMs = 2000,
 }: {
   windowMs: number;
   minFps: number;
-  pauseMs?: number;
   resumeMs?: number;
 }) {
   let start = -1;
-  let last = -1;
   let frames = 0;
   let hidden = false;
   let resumeAt = -Infinity;
@@ -40,7 +39,7 @@ export function createSlowWatch({
   let settle = 0;
 
   const restart = (now: number) => {
-    start = last = now;
+    start = now;
     frames = 0;
   };
 
@@ -57,12 +56,14 @@ export function createSlowWatch({
         start = -1;
         return "measuring";
       }
-      if (hidden || now < resumeAt || start < 0 || now - last > pauseMs) {
-        restart(now);
-        if (hidden || now < resumeAt) start = -1;
+      if (hidden || now < resumeAt) {
+        start = -1;
         return "measuring";
       }
-      last = now;
+      if (start < 0) {
+        restart(now);
+        return "measuring";
+      }
       frames++;
       const elapsed = now - start;
       if (elapsed < windowMs) return "measuring";

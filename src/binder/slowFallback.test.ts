@@ -28,11 +28,47 @@ describe("createSlowWatch", () => {
     expect(run(w, 60, 5100)).toContain("ok");
     expect(run(w, 8, 5200, 5200)).toContain("slow");
   });
-  it("restarts the window after a frame gap (rAF stopped)", () => {
+  it("judges a visible 0.5 fps device slow (long gaps count as slow time)", () => {
+    const w = make();
+    // Frames every 2 s for 15 s while the tab stays visible.
+    expect(run(w, 0.5, 15_000)).toContain("slow");
+  });
+  it("judges a visible 1 fps device slow within one window", () => {
+    const w = make();
+    const v = run(w, 1, 6_000);
+    expect(v).toContain("slow");
+  });
+  it("restarts the window when the tab was hidden during a gap", () => {
     const w = make();
     run(w, 60, 3000);
+    // rAF stops while hidden; visible again 57 s later.
+    w.setHidden(true, 3_000);
+    w.setHidden(false, 60_000);
     expect(w.tick(60_000)).toBe("measuring");
-    expect(run(w, 60, 5100, 60_000)).not.toContain("slow");
+    // Grace (2 s) then a fresh window of fast frames: never slow.
+    expect(run(w, 60, 8_000, 60_000)).not.toContain("slow");
+  });
+  it("a hidden gap is not counted as slow time once visible", () => {
+    const w = make();
+    run(w, 60, 3000);
+    w.setHidden(true, 3_000);
+    w.setHidden(false, 60_000);
+    // 60 fps after the grace: the 57 s gap must not drag the average down.
+    const v = run(w, 60, 7_100, 60_000);
+    expect(v).not.toContain("slow");
+    expect(v).toContain("ok");
+  });
+  it("still excludes capture-busy frames even across long gaps", () => {
+    const w = make();
+    // Every other frame is a 3 s capture stall; the frames between are 60 fps.
+    const verdicts: string[] = [];
+    let t = 0;
+    for (let i = 0; i < 60; i++) {
+      const busy = i % 3 === 0;
+      t += busy ? 3_000 : 1000 / 60;
+      verdicts.push(w.tick(t, busy));
+    }
+    expect(verdicts).not.toContain("slow");
   });
   it("ignores a hidden tab's throttled frames", () => {
     const w = make();

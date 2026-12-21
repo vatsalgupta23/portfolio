@@ -228,6 +228,47 @@ export const experience: CardData[] = [
  */
 export const projects: CardData[] = [
   {
+    id: "advisor-desk",
+    number: "007",
+    type: "electric",
+    stage: "Project · Fall 2026",
+    name: "Advisor Desk",
+    org: "Advisor Desk",
+    role: "Portfolio Tool for Financial Advisors",
+    hp: 130,
+    location: "Personal project",
+    dates: "Fall 2026",
+    rarity: "Holo Rare",
+    moves: [
+      {
+        name: "Founder Lens",
+        cost: ["electric", "fire"],
+        damage: "70",
+        text: "Shows a founder's vesting, company runway and how much wealth sits in one company.",
+      },
+      {
+        name: "Rebalance Bolt",
+        cost: ["electric", "electric", "steel"],
+        damage: "110",
+        text: "Lists the trades that bring a portfolio back to target; imports holdings from CSV.",
+      },
+    ],
+    weakness: "Stale quotes",
+    resistance: "Concentration −30",
+    retreat: 2,
+    flavor: "Flags the client who needs a call before they call you.",
+    stack: ["NestJS", "GraphQL", "Next.js 16", "PostgreSQL", "TypeORM", "React 19", "TypeScript", "Jest"],
+    bullets: [
+      "Built a portfolio tool for financial advisors with a NestJS 11 GraphQL API (code-first, DataLoader batching), TypeORM migrations on PostgreSQL 16 and a Next.js 16 / React 19 front end using Server Components and Server Actions.",
+      "Added a founder view for startup clients covering equity vesting, cash runway and private-company concentration, plus a \"Needs attention\" list that flags 83(b) deadlines, concentrated positions, off-target portfolios and overdue follow-ups.",
+      "Shipped planning tools: daily value-history snapshots with an SVG chart, target allocations with rebalancing trades, client notes and tasks with undo, and an all-or-nothing CSV holdings import with a row-by-row preview.",
+      "Hardened for production with per-advisor accounts and HttpOnly sessions, row locks on concurrent writes, rate limits, a nonce-based CSP, and a GitHub Actions pipeline running unit and end-to-end tests against Postgres, CodeQL and secret scanning.",
+    ],
+    links: {
+      repo: "https://github.com/vatsalgupta23/advisor-desk",
+    },
+  },
+  {
     id: "startup-trading",
     number: "006",
     type: "water",

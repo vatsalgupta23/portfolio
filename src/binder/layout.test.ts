@@ -122,7 +122,12 @@ describe("buildSpreads", () => {
   it("respects a custom perPage", () => {
     const pages = pagesInOrder(buildSpreads(experience, projects, 2));
     const sleeves = pages.filter((p) => p.kind === "sleeves");
-    expect(sleeves.map((p) => (p.kind === "sleeves" ? p.cardIds.length : 0))).toEqual([2, 2, 2]);
+    // Each section is split into pages of 2 on its own, so a section with an odd count ends on a page of 1.
+    const chunks = (n: number) => Array.from({ length: Math.ceil(n / 2) }, (_, i) => Math.min(2, n - i * 2));
+    expect(sleeves.map((p) => (p.kind === "sleeves" ? p.cardIds.length : 0))).toEqual([
+      ...chunks(experience.length),
+      ...chunks(projects.length),
+    ]);
   });
 });
 

@@ -266,6 +266,7 @@ export const projects: CardData[] = [
     ],
     links: {
       repo: "https://github.com/vatsalgupta23/advisor-desk",
+      live: "https://advisor-desk-ten.vercel.app",
     },
   },
   {

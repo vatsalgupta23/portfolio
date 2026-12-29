@@ -33,7 +33,7 @@ export interface CardData {
 export const profile = {
   name: "Vatsal Gupta",
   title: "Full-Stack & Mobile Developer",
-  tagline: "Computer science student at Michigan State University.",
+  tagline: "Computer science graduate of Michigan State University.",
   email: "guptavat@msu.edu",
   linkedin: "https://www.linkedin.com/in/vatsalgupta23",
   github: "https://github.com/vatsalgupta23",
@@ -47,8 +47,8 @@ export const profile = {
 
 /** The two intro paragraphs (the 2D site's hero and the binder's About page). */
 export const intro = [
-  "I study computer science at Michigan State University. This year I interned at Delta Dental of Michigan, working on an Angular and Java/Quarkus platform that pulls structured data out of uploaded documents.",
-  "I also lead development of the MSU Museum's accessibility app. It recognizes exhibits over NFC and RFID and plays audio for visitors with visual impairments, and you can download it from the App Store and Google Play.",
+  "I graduated from Michigan State University in August 2026 with a degree in computer science. That summer I interned at Delta Dental of Michigan, working on an Angular and Java/Quarkus platform that pulls structured data out of uploaded documents.",
+  "I also led development of the MSU Museum's accessibility app. It recognizes exhibits over NFC and RFID and plays audio for visitors with visual impairments, and you can download it from the App Store and Google Play.",
 ] as const;
 
 export const skills: { label: string; items: string[] }[] = [
@@ -152,7 +152,7 @@ export const experience: CardData[] = [
     role: "Tech Lead / Project Manager",
     hp: 160,
     location: "MSU Museum",
-    dates: "Jan 2025 – Present",
+    dates: "Jan 2025 – Aug 2026",
     rarity: "Ultra Rare",
     moves: [
       {

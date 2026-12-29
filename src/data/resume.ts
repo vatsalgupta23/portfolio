@@ -54,11 +54,15 @@ export const intro = [
 export const skills: { label: string; items: string[] }[] = [
   { label: "Languages", items: ["Python", "Java", "TypeScript", "JavaScript", "C++", "SQL", "Dart"] },
   {
-    label: "Frameworks",
-    items: ["Angular", "React", "React Native", "Flutter", "FastAPI", "Quarkus", "Node.js", "Express", "Django", "RxJS"],
+    label: "AI",
+    items: ["RAG", "Hybrid search", "Embeddings", "Reranking", "LLM evaluation", "Multi-agent orchestration", "Tool calling", "Claude agents"],
   },
-  { label: "Data & Cloud", items: ["PostgreSQL", "MySQL", "Firebase", "Azure"] },
-  { label: "Tools", items: ["Git", "GitHub", "Postman", "Maven", "REST APIs", "WebSockets"] },
+  {
+    label: "Frameworks",
+    items: ["Angular", "React", "Next.js", "React Native", "Flutter", "FastAPI", "Quarkus", "Node.js", "Express", "Django", "RxJS"],
+  },
+  { label: "Data & Cloud", items: ["PostgreSQL", "MySQL", "Redis", "Firebase", "Azure", "Vercel"] },
+  { label: "Tools", items: ["Git", "GitHub Actions", "Docker", "Playwright", "Postman", "Maven", "REST APIs", "WebSockets"] },
   { label: "Geospatial", items: ["Pandas", "NumPy", "MATLAB", "Google Earth Engine", "ArcGIS Pro"] },
 ];
 

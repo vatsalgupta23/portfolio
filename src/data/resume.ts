@@ -228,6 +228,48 @@ export const experience: CardData[] = [
  */
 export const projects: CardData[] = [
   {
+    id: "document-assistant",
+    number: "008",
+    type: "electric",
+    stage: "Project · Dec 2026",
+    name: "Doc Assistant",
+    org: "Document Assistant",
+    role: "Multi-Company RAG for Small Businesses",
+    hp: 150,
+    location: "Personal project",
+    dates: "Dec 2026",
+    rarity: "Holo Rare",
+    moves: [
+      {
+        name: "Page Cite",
+        cost: ["electric", "psychic"],
+        damage: "90",
+        text: "Answers questions in English or Hindi and cites the exact page each fact came from.",
+      },
+      {
+        name: "Row Guard",
+        cost: ["steel", "steel", "electric"],
+        damage: "140",
+        text: "Postgres row-level security keeps every company and folder apart. Zero leaks in tests.",
+      },
+    ],
+    weakness: "Messy scans",
+    resistance: "Made-up facts −50",
+    retreat: 1,
+    flavor: "Shows you the page, or tells you it isn't there.",
+    stack: ["FastAPI", "Next.js 16", "pgvector", "Gemini", "PostgreSQL", "Voyage AI", "Redis", "Celery", "Docker", "Playwright"],
+    bullets: [
+      "Built a multi-company document assistant with Python/FastAPI, Next.js 16 and PostgreSQL that answers questions in English and Hindi over PDFs, scans, photos, Word and Excel files, and cites the exact source page.",
+      "Combined keyword search (BM25) and meaning search (pgvector) with reciprocal rank fusion and Voyage reranking; Gemini reads scans and writes the answers.",
+      "Isolated companies with PostgreSQL row-level security and folder permissions, with audit logs, answer tracing and tests for instructions hidden inside documents.",
+      "Measured it on 120 questions over fictional documents: on the 80 held out, search found the source every time, 64 of 67 answerable questions were answered correctly, and nobody was shown a file they may not see.",
+      "Set up GitHub Actions with 560+ service and evaluation tests, Playwright, CodeQL and secret scanning, plus a replay of the whole evaluation that fails if search gets worse or a file leaks.",
+    ],
+    links: {
+      repo: "https://github.com/vatsalgupta23/enterprise-rag-custom",
+    },
+  },
+  {
     id: "advisor-desk",
     number: "007",
     type: "electric",
